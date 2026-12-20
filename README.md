@@ -1,6 +1,8 @@
 # yobishiken
 
 ## 民法　請求と要件
+ 
+[スマホで開く](https://hane-san.github.io/yobishiken/)　·　年度別からカードへ移動した後は上部の「年度別」で戻る。先頭へは「目次」から。
 
 [Codespaces で開く](https://codespaces.new/hane-san/yobishiken)　·　[編集仕様](SPEC.md)　·　[単体 HTML](index.html)
 

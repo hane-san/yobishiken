@@ -6,3 +6,12 @@ header{font-size:16px;padding:6px 12px;gap:4px}header button{padding:3px}header 
 textarea{width:100%;padding:10px;border:1px solid #94b1aa;font:16px/1.6 inherit;font-size:16px;border-radius:10px}
 #years small{color:#26665d}.bar{z-index:2}#years .bar{top:0}
 .goYear{color:#175c56;font-weight:700}
+#returnYear{background:#e2eee9;color:#0e514a}
+nav:has(#returnYear:not([hidden])){padding-inline:4px;gap:1px}
+nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px;min-width:42px}
+.jump,button{min-height:44px}
+#find{top:55px}
+#years a{min-height:44px;padding-block:9px}
+#years .bar,.bar{isolation:isolate;background:#fff}
+#years summary{scroll-margin-top:60px}
+@media(max-width:360px){nav:has(#returnYear:not([hidden])) button{font-size:12px}}

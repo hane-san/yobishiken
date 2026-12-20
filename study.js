@@ -9,6 +9,7 @@ document.addEventListener('click',e=>{
   p.animate([{background:'#ffedb6'},{background:'transparent'}],900)
  }
  if(go){
+  document.getElementById('returnYear').hidden=false
   document.getElementById('years').close()
   favOnly=false;q.value='';findbox.hidden=true;filter()
   const card=$('#n'+go.dataset.id)
