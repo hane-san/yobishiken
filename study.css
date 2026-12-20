@@ -15,3 +15,41 @@ nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px;min-
 #years .bar,.bar{isolation:isolate;background:#fff}
 #years summary{scroll-margin-top:60px}
 @media(max-width:360px){nav:has(#returnYear:not([hidden])) button{font-size:12px}}
+nav,#find{position:static}
+article{overflow-anchor:none}
+#resume{display:block;text-align:left;width:calc(100% - 20px);margin:6px auto 12px;color:#10544d;background:#dfede7;padding:12px 14px;font-size:14px;line-height:1.6}
+.qa>summary::before,.qa[open]>summary::before{content:none}
+.qa>summary,.qa[open]>summary{padding:13px 0 9px}
+.aim,.qa:not([open])>summary .aim{padding-right:0}
+.cue{display:block;text-align:right;color:#23685d;font:600 13px/1.6 system-ui;padding-top:6px}
+.qa[open] .cue .show,.qa:not([open]) .cue .hide{display:none}
+.qa h3{font-weight:500;line-height:1.78}
+.qa h3 b{color:#105c52;font-weight:700}
+.qa h5{font-size:14px;color:#1a554f;margin:15px 0 8px;scroll-margin:14px}
+.facts{list-style:none;padding:0;margin:0 0 10px;counter-reset:fact}
+.facts li{counter-increment:fact;display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:start;line-height:1.65;margin:0;padding:7px 0;border-bottom:1px solid #f0f2ed}
+.facts li:before{content:counter(fact);background:#e7f1ed;color:#1f675d;font:600 13px/23px system-ui;border-radius:8px;text-align:center;margin-top:2px}
+.facts li span{margin:0}
+.jump{font-weight:400;font-size:14px;line-height:1.65}
+.jump b{font-size:12px;white-space:nowrap;margin-right:4px}
+.jumps{gap:5px}
+aside.tip:not(:empty){font-size:15px;line-height:1.75;margin:16px 0}
+.actions,.recall{display:flex;gap:6px;padding:8px 0 12px}
+.actions button,.recall button,.yearLink,.toFacts,.close{color:#175b56;background:#eef4f1;flex:1;padding-inline:5px;font-size:14px}
+.actions .contents{flex:.65;background:transparent}
+.actions .next,.recall .one{flex:1.45;background:#175b56;color:white}
+.toFacts,.yearLink{padding-inline:12px;margin:8px 0 0}
+.yearLink{margin-bottom:0}
+.recall{display:none}
+.blind article:not(.ready) .recall{display:flex}
+.blind article:not(.ready) .facts li:not(.seen) span{display:none}
+.blind article:not(.ready) .facts li:not(.seen):after{content:"";background:#f0f2ef;border-radius:5px;height:12px;width:74%;margin-top:8px}
+.blind article:not(.ready) :is(.jumps,aside,.laws,.refs){display:none}
+@media(max-width:365px){nav button,.actions button{font-size:12px}nav button{padding:0 2px}}
+@media(prefers-reduced-motion:no-preference){button:active{transform:scale(.97)}.qa[open]>h3,.facts .seen span{animation:appear .16s ease-out}@keyframes appear{from{opacity:.3;transform:translateY(3px)}}}
+nav button{flex:1 1 auto}
+nav:has(#returnYear:not([hidden])) #quiz{font-size:12px}
+@media(max-width:360px){nav:has(#returnYear:not([hidden])){flex-wrap:wrap}nav:has(#returnYear:not([hidden])) button{flex:1 0 30%}}
+.qa h3 b{display:inline-block}
+.yearLink{display:block;margin-right:42px}
+.blind .facts li.seen:before{background:#175b56;color:white}

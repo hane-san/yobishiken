@@ -27,7 +27,10 @@ def statute(d):
         k,i=match
         loc.setdefault(match,[]).append(x)
         ref=k.replace('_','条の')+('条' if '_' not in k else '')
-        links.append(f'<button class="jump" data-to="r{d["id"]}-{k}-{i}">{ref}　<mark class="c3">{e(arab(x))}</mark></button>')
+        part=next((u[1] for _,u in reversed(laws[k][1][:i+1]) if u[2]=='par'),'')
+        if laws[k][1][i][1][2]=='item':part+=laws[k][1][i][1][1]
+        if len(laws[k][1])==1:part=''
+        links.append(f'<button class="jump" data-to="r{d["id"]}-{k}-{i}"><b>{ref}{part}</b> <mark class="c3">{e(arab(x))}</mark></button>')
     body=''
     for k in keys:
         title,parts=laws[k]
@@ -45,11 +48,13 @@ def article(d):
     jumps,body=statute(d)
     ref='・'.join(d['laws']).replace('_','の')
     claim=re.sub(r'\d+条(?:の\d+)?(?:第?\d+項)?(?:第?\d+号)?',r'<b>\g<0></b>',e(d['claim']))
-    facts=''.join('<li>'+e(x)+'</li>' for x in d['facts'])
-    return f'''<article id="n{d['id']}" data-ref="{ref}"><details class="qa"><summary><label>{d['id']:03}　{e(d['tag'])}</label><strong class="topic">{e(d['title'])}</strong><span class="scene"><em>状況</em>{e(d['story'])}<span class="aim">{e(d['goal'])}</span></span></summary>
-<h3><em>答案の書き出し</em>{claim}</h3><h5>基本の要件・事実</h5><ul>{facts}</ul><div class="jumps">{jumps}</div>
+    facts=''.join(f'<li><span>{e(x)}</span></li>' for x in d['facts'])
+    factTitle=e(d.get('factTitle','要件・確認する事実'))
+    return f'''<article id="n{d['id']}" data-ref="{ref}"><details class="qa"><summary><label>{d['id']:03}　{e(d['tag'])}</label><strong class="topic">{e(d['title'])}</strong><span class="scene"><em>状況</em>{e(d['story'])}<span class="aim">{e(d['goal'])}</span></span><span class="cue"><span class="show">要件を見る　⌄</span><span class="hide">閉じる　⌃</span></span></summary>
+<h3><em>答案の書き出し</em>{claim}</h3><h5>{factTitle}</h5><ol class="facts">{facts}</ol><div class="recall"><button class="one">一つずつ確認</button><button class="reveal">すべて見る</button></div><div class="jumps">{jumps}</div>
 <aside class="tip"><b>判断の分かれ目</b>{e(d['why'])}</aside><aside>{e(d['note'])}</aside>
-<details class="laws"><summary><b>関連条文</b> {ref}</summary><div class="legend"><mark class="c3">この事例の根拠</mark><button class="switch">原文</button></div>{body}<button class="close">条文を閉じる ↑</button></details><div class="refs">{d['refs']}</div></details><button class="star" aria-label="復習に追加">☆</button></article>'''
+<details class="laws"><summary><b>関連条文</b> {ref}</summary><div class="legend"><mark class="c3">この事例の根拠</mark><button class="switch">原文</button></div>{body}<button class="close">↑ 要件に戻る</button></details><div class="refs">{d['refs']}</div>
+<div class="actions"><button class="fold">閉じる ⌃</button><button class="contents">目次</button><button class="next">次の事例へ →</button></div></details><button class="star" aria-label="復習に追加">☆</button></article>'''
 def main():
     out=''
     prev=None
@@ -71,7 +76,7 @@ def years():
 <details><summary>書いた後に確認</summary><ul>'''+''.join('<li>'+e(t)+'</li>' for t in check.split('／'))+'</ul></details>'+buttons+'</details>'
     return out+'</dialog>'
 s=read('page.html')
-for name,value in [('cards',main()),('years',years()),('js',read('study.js')),('style',read('study.css'))]:
+for name,value in [('cards',main()),('years',years()),('js',read('study.js')),('session',read('session.js')),('style',read('study.css'))]:
     assert '{{'+name+'}}' in s
     s=s.replace('{{'+name+'}}',value)
 (root/'index.html').write_text(s,encoding='utf8')

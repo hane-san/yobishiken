@@ -13,3 +13,8 @@ for key in re.findall('data-id="(.*?)"',s):
     assert 'n'+key in ids
 assert s.count('class="year"')>=10
 print('OK',len(cards),'cards',s.count('data-to='),'links')
+for token in ['id="resume"','mp-position-v2','id="years"']:
+    assert token in s
+for cls in ('facts','actions','fold','next','recall'):
+    assert s.count('class="'+cls+'"')==len(cards),cls
+assert sum(len(c["facts"]) for c in cards)==s.count('<li><span>')
