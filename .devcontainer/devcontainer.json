@@ -1,0 +1,7 @@
+{
+  "name": "予備試験 民法",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "forwardPorts": [8000],
+  "portsAttributes": {"8000": {"label":"民法","onAutoForward":"openBrowser"}},
+  "postStartCommand": "python build.py && (nohup python -m http.server 8000 --bind 127.0.0.1 >/tmp/minpo-server.log 2>&1 </dev/null &)"
+}
