@@ -1,8 +1,0 @@
-header{font-size:16px;padding:6px 12px;gap:4px}header button{padding:3px}header button+button{margin-left:6px}
-.jumps{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 12px}
-.jump,.go{font-size:13px;line-height:1.6;color:#175c56;padding:7px 9px;min-height:38px;border:1px solid #d9e4de;border-radius:9px;text-align:left}
-.year{border-bottom:1px solid #ddd;padding:8px 0}.year summary{padding:12px 0;color:#13524e;font-weight:bold}.year summary:before{content:'＋ ';color:#a56a2b}.year[open]>summary:before,.year details[open]>summary:before{content:'− '}
-#years p{font-size:15px}#years a{display:inline-block;margin-right:20px;padding:6px 0;color:#156158}.go{display:block;width:100%;font-size:15px;margin:5px 0;min-height:44px}
-textarea{width:100%;padding:10px;border:1px solid #94b1aa;font:16px/1.6 inherit;font-size:16px;border-radius:10px}
-#years small{color:#26665d}.bar{z-index:2}#years .bar{top:0}
-.goYear{color:#175c56;font-weight:700}
