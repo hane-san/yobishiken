@@ -53,6 +53,15 @@ test('横にはみ出さない', async page => {
   }
 })
 
+test('「続きから」の行が増えても、読んでいる場所が動かない', async page => {
+  const top = () => page.evaluate(() => Math.round(document.getElementById('n25').getBoundingClientRect().top))
+  await page.evaluate(() => document.getElementById('n25').scrollIntoView())
+  const before = await top()
+  await page.waitForSelector('#resume', { state: 'visible' })
+  await settle(page)
+  assert.ok(Math.abs(await top() - before) <= 1, `${before} から ${await top()} へ動いた`)
+})
+
 test('全て開く：読んでいる場所が動かず、途中で閉じても開き続けない', async page => {
   const top = () => page.evaluate(() => Math.round(document.getElementById('n25').getBoundingClientRect().top))
   const press = () => page.evaluate(() => document.getElementById('openAll').click())

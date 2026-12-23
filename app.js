@@ -538,14 +538,14 @@ function savePlace() {
 }
 function showResume() {
   const card = prior?.id && document.getElementById(prior.id)
-  const before = resume.offsetHeight
+  const list = $('main'), before = list.offsetTop
   resume.hidden = !card || isBlind() || favOnly || !findBox.hidden
   if (!card) return
   const place = prior.dialog ? '年度別演習'
     : $('.no', card).textContent.slice(0, 3) + '　' + (prior.blind ? '暗記' : $('.topic', card).textContent)
   resume.textContent = '続きから　' + place + '　→'
   // 読んでいる途中で上に行が増えても、本文の位置を動かさない
-  if (scrollY > 200 && resume.offsetHeight !== before) scrollBy(0, resume.offsetHeight - before)
+  if (scrollY > 200 && list.offsetTop !== before) scrollBy(0, list.offsetTop - before)
 }
 function restore() {
   const state = prior, card = document.getElementById(state.id)
