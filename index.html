@@ -4488,15 +4488,33 @@ favBtn.onclick = () => { favOnly = !favOnly; filter(); scrollTo(0, 0) }
 // 切り替えた後も、読んでいたカードが見える位置を保つ
 function keepPlace(change) {
   const here = cards.find(card => !card.hidden && card.getBoundingClientRect().bottom > 115), y = scrollY
-  change()
+  change(here)
   if (y > 165 && here) here.scrollIntoView()
 }
-function setAllOpen(on) {
+let opening = 0   // 小分けに開く作業の番号。別の操作が始まったら、前の作業をやめる
+function setAllOpen(on, from) {
   allOpen = on
-  all('.qa').forEach(qa => qa.open = on)
+  opening++
+  if (on && from) openGradually(from)
+  else all('.qa').forEach(qa => qa.open = on)
   all('.laws').forEach(law => law.open = false)
   openAllBtn.textContent = on ? '全て閉じる' : '全て開く'
   openAllBtn.classList.toggle('active', on)
+}
+// 一度に全部を開くと、遅い端末では画面がしばらく固まる。見ているカードから先に開き、残りは少しずつ開く
+function openGradually(from) {
+  const job = opening, start = cards.indexOf(from)
+  const rest = [...cards.slice(start), ...cards.slice(0, start).reverse()]
+  const step = count => {
+    if (job !== opening) return
+    const top = from.getBoundingClientRect().top
+    rest.splice(0, count).forEach(card => $('.qa', card).open = true)
+    // 上のカードが開いても、読んでいる場所を動かさない
+    const moved = from.getBoundingClientRect().top - top
+    if (moved) scrollBy(0, moved)
+    if (rest.length) setTimeout(step, 0, 20)
+  }
+  step(6)
 }
 function setBlind(on) {
   document.body.classList.toggle('blind', on)
@@ -4509,7 +4527,7 @@ function setBlind(on) {
   setAllOpen(false)
   showResume()
 }
-openAllBtn.onclick = () => keepPlace(() => setAllOpen(!allOpen))
+openAllBtn.onclick = () => keepPlace(here => setAllOpen(!allOpen, here))
 blindBtn.onclick = () => keepPlace(() => setBlind(!isBlind()))
 
 // 暗記の順不同。表示中のカードを、一巡するまで重ならないように出す

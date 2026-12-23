@@ -36,6 +36,7 @@ test('横にはみ出さない', async page => {
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.equal(await overflow(), 0)
   await page.click('#openAll')
+  await page.waitForFunction(() => !document.querySelector('.qa:not([open])'))
   await page.evaluate(() => document.querySelectorAll('.laws').forEach(law => law.open = true))
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.texts')).every(box => box.firstChild))
   assert.equal(await overflow(), 0)
@@ -48,6 +49,21 @@ test('横にはみ出さない', async page => {
     assert.equal(await page.locator('#' + id).evaluate(el => el.scrollWidth - el.clientWidth), 0, id)
     await page.evaluate(id => document.getElementById(id).close(), id)
   }
+})
+
+test('全て開く：読んでいる場所が動かず、途中で閉じても開き続けない', async page => {
+  const top = () => page.evaluate(() => Math.round(document.getElementById('n25').getBoundingClientRect().top))
+  const press = () => page.evaluate(() => document.getElementById('openAll').click())
+  await page.evaluate(() => document.getElementById('n25').scrollIntoView())
+  await press()
+  assert.equal(await page.locator('#n25 .qa').getAttribute('open'), '')
+  const before = await top()
+  await page.waitForFunction(() => !document.querySelector('.qa:not([open])'))
+  assert.ok(Math.abs(await top() - before) <= 2, `${before} から ${await top()} へ動いた`)
+  await press()
+  await page.evaluate(() => { document.getElementById('openAll').click(); document.getElementById('openAll').click() })
+  await page.waitForTimeout(300)
+  assert.equal(await page.locator('.qa[open]').count(), 0)
 })
 
 test('検索：条文番号、カード番号、テキスト番号、複数の語', async page => {
