@@ -22,6 +22,9 @@ REQUIRED = ('id', 'section', 'heading', 'tag', 'title', 'story', 'goal', 'claim'
 SENTENCES = ('story', 'goal', 'claim', 'why', 'note')
 # 要件を、一つだけ取り出しても読める文にするための検査。「〜の不存在」のような名詞止めを見つける
 FACT_END = re.compile(r'(?:[うくぐすつぬぶむるただい]|ない)(?:（[^（）]+）)?$')
+# 要件の欄に「〜を確認する」「〜を示す」のような作業の指示を混ぜない。答案に写せず、暗記でも答えにならない
+TASK_END = re.compile(
+    r'(?:示す|(?:確認|特定|確定|検討|比較|区別|計算|説明)する|比べる|並べる|分ける|論じる|決める|対応させる)(?:（[^（）]+）)?$')
 CITATION = re.compile(
     r'(民法|民事執行法|借地借家法|破産法|不動産登記法|民訴法|民事訴訟法|商法|会社法|憲法|令和\d+年法律\d+号)?'
     r'(?:附則)?(\d+)条(?:の(\d+))?(?:第?(\d+)項)?')
@@ -45,6 +48,7 @@ def check_card(card, laws, ids):
     check(re.match('[^。]{1,40}?は', card['claim']), where, 'claim の初めに主語（誰は）がない')
     for fact in card['facts']:
         check(FACT_END.search(fact), where, f'facts が文になっていない: {fact}')
+        check(not TASK_END.search(fact), where, f'facts が事実ではなく作業の指示になっている: {fact}')
     check(len(set(card['facts'])) == len(card['facts']), where, 'facts が重複している')
     check(len(set(card['laws'])) == len(card['laws']), where, 'laws が重複している')
     for key in card['laws']:
