@@ -70,8 +70,11 @@ def arab(text):
 # ---------- カード ----------
 
 def split_heading(heading):
-    """'<h2><small>第1章</small> 代理<span>p.13</span></h2>' を ('第1章', '代理', 'p.13') に分ける。"""
-    return re.fullmatch(r'<h2><small>(.+?)</small> (.+?)<span>(.+?)</span></h2>', heading).groups()
+    """'<h2><small>第1章</small> 代理<span>p.13</span></h2>' を ('第1章', '代理', 'p.13') に分ける。
+
+    テキストにない課は、頁の <span> を書かない。そのときの頁は空文字になる。
+    """
+    return re.fullmatch(r'<h2><small>(.+?)</small> ([^<]+)(?:<span>(.+?)</span>)?</h2>', heading).groups('')
 
 
 def card_links(html, titles):
@@ -137,6 +140,7 @@ def article(card, laws, titles):
     def text(value):
         return card_links(escape(value), titles)
 
+    sources = f'<div class="refs"><h3 class="cap sub">テキストの該当箇所</h3>{card["refs"]}</div>\n' if card['refs'] else ''
     note = f'<aside class="note"><b>判例・補足</b><span>{text(card["note"])}</span></aside>' if card['note'] else ''
     return f'''<article id="n{card['id']}" data-ref="{refs}"><details class="qa"><summary><span class="no">{number}　{escape(card['tag'])}</span><strong class="topic">{escape(card['title'])}</strong><span class="scene"><em>状況</em><span class="story">{escape(card['story'])}</span></span><span class="aim">{escape(card['goal'])}</span><span class="cue"><span class="show">要件を見る</span><span class="hide">閉じる</span></span></summary>
 <p class="claim"><em>答案の書き出し</em><span>{claim}</span></p>
@@ -144,8 +148,7 @@ def article(card, laws, titles):
 <h3 class="cap sub law-cap">根拠になる文言（押すと条文へ）</h3><div class="jumps">{jumps}</div>
 <aside class="tip"><b>判断の分かれ目</b><span>{text(card['why'])}</span></aside>{note}
 <details class="laws"><summary><b>関連条文</b> {refs}</summary><div class="legend"><mark>この事例の根拠</mark><button class="switch">漢数字の原文で見る</button></div>{body}<button class="close">↑ 要件に戻る</button></details>
-<div class="refs"><h3 class="cap sub">テキストの該当箇所</h3>{card['refs']}</div>
-<div class="actions"><button class="fold">閉じる</button><button class="contents">目次</button><button class="next">次の事例へ →</button></div></details><button class="star" aria-label="{number}を復習に入れる" aria-pressed="false">☆</button></article>
+{sources}<div class="actions"><button class="fold">閉じる</button><button class="contents">目次</button><button class="next">次の事例へ →</button></div></details><button class="star" aria-label="{number}を復習に入れる" aria-pressed="false">☆</button></article>
 '''
 
 
@@ -175,7 +178,7 @@ def contents(cards):
         if now != chapter:
             chapter = now
             out += f'<h3>{chapter}　{CHAPTERS[chapter]}</h3>'
-        out += f'<a href="#{section}">{name}<span>{count}件</span><span>{page}</span></a>'
+        out += f'<a href="#{section}">{name}<span>{count}件</span>{f"<span>{page}</span>" if page else ""}</a>'
     return out
 
 

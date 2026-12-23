@@ -1,6 +1,6 @@
 # yobishiken：民法の学習アプリ
 
-司法試験予備試験に向けた、民法の「請求と要件」カード（236件）と年度別演習。主にスマートフォンの Safari などで読む。`build.py` が教材データと画面のソースを一つの `index.html` にまとめ、GitHub Pages で公開する。
+司法試験予備試験に向けた、民法の「請求と要件」カード（304件）と年度別演習。主にスマートフォンの Safari などで読む。`build.py` が教材データと画面のソースを一つの `index.html` にまとめ、GitHub Pages で公開する。
 
 公開先: https://hane-san.github.io/yobishiken/
 

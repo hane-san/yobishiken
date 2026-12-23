@@ -38,7 +38,7 @@ def check_card(card, laws, ids):
     if missing:
         return
     check(isinstance(card['id'], int) and 0 < card['id'] < 1000, where, 'id は1から999までの整数にする')
-    for key in ('title', 'story', 'goal', 'claim', 'why', 'refs', 'facts', 'laws', 'marks'):
+    for key in ('title', 'story', 'goal', 'claim', 'why', 'facts', 'laws', 'marks'):  # note と refs は空でもよい
         check(card[key], where, f'{key} が空')
     for key in SENTENCES:
         check('。。' not in card[key], where, f'{key} の句点が重なっている')
