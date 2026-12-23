@@ -1,0 +1,4 @@
+__pycache__/
+node_modules/
+shots/
+.claude/settings.local.json

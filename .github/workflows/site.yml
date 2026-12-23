@@ -1,0 +1,75 @@
+name: 検査と公開
+
+# どのブランチに push しても検査する。main に入ったときだけ、検査に通ったものを公開する
+on:
+  push:
+    branches-ignore: [gh-pages]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: 組み立て
+        # GitHub の画面やスマートフォンから cards.json だけを直した場合も、ここで index.html を作り直す
+        run: |
+          python3 build.py
+          git diff --quiet --text index.html || echo "::warning::コミットされた index.html がソースより古い。公開には作り直したものを使う"
+      - name: 教材データの検査
+        run: python3 verify.py
+      - name: ブラウザの準備
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium webkit
+      - name: 画面の検査（Chromium）
+        run: node ui-test.cjs
+      - name: 画面の検査（Safari 系の WebKit）
+        run: node ui-test.cjs webkit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: index
+          path: index.html
+
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
+    concurrency: publish
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: gh-pages
+      - uses: actions/download-artifact@v5
+        with:
+          name: index
+          path: ${{ runner.temp }}/new
+      - name: gh-pages に反映
+        run: |
+          cp "$RUNNER_TEMP/new/index.html" index.html
+          if git diff --quiet; then echo "変更なし"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "公開: ${GITHUB_SHA::7}"
+          git push
+          # 自動の push では Pages の作り直しが始まらないことがあるので、明示的に頼む
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::Pages の作り直しを頼めなかった"
+      - name: 公開されたことを確かめる
+        run: |
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)
+          for i in $(seq 30); do
+            if curl -fsSL "$url?t=$GITHUB_RUN_ID-$i" | cmp -s - index.html; then echo "公開済み: $url"; exit 0; fi
+            sleep 15
+          done
+          echo "::error::公開サイトがまだ古い。リポジトリの Settings → Pages で、公開元が gh-pages ブランチになっているかを確かめる"
+          exit 1

@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 build.py)",
+      "Bash(python3 verify.py)",
+      "Bash(python3 card.py *)",
+      "Bash(node ui-test.cjs)",
+      "Bash(node ui-test.cjs *)"
+    ]
+  }
+}

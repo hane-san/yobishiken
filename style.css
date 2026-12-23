@@ -1,0 +1,168 @@
+/* 色と寸法。見た目を変えるときは、まずここを直す */
+:root{
+  --bg:#f5f4ee; --card:#fff; --ink:#202f35; --muted:#5a6b67; --line:#e2e4dd;
+  --green:#175b56; --green-dark:#113e40; --green-text:#17544d; --green-pale:#e6f3ec; --green-soft:#eef4f1;
+  --mark:#ffebb0; --tip:#fdf7ec; --tip-ink:#503f2f; --tip-head:#86501a;
+  --ui:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
+  --tap:44px;
+}
+
+/* 土台 */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0 auto;max-width:680px;background:var(--bg);color:var(--ink);font:16px/1.68 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-wrap:anywhere;overflow-anchor:none}
+body:has(dialog[open]){overflow:hidden}
+[hidden]{display:none!important}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:var(--tap);padding:0 9px;border:0;border-radius:9px;background:none;font:600 14px var(--ui);cursor:pointer;touch-action:manipulation}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid #26786a;outline-offset:1px}
+a{color:var(--green-text)}
+mark{color:inherit;background:var(--mark);border-radius:2px}
+summary{list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+em{font-style:normal}
+
+/* 上部の操作。画面には固定しない */
+header{display:flex;align-items:center;gap:4px;padding:6px 12px;background:var(--green-dark);color:#fff}
+.brand{margin-right:auto;font:bold 16px/1.5 serif}
+header button{padding:0 6px;font-size:13px;color:#e2eeeb}
+nav{display:flex;gap:3px;padding:5px 6px;border-bottom:1px solid #dedfd7}
+nav button{flex:1 1 auto;padding:0 3px;white-space:nowrap;color:var(--green-text)}
+nav button.active{background:var(--green);color:#fff}
+#returnYear{background:#e2eee9}
+#find{display:flex;align-items:center;gap:10px;padding:8px 12px 2px}
+#find input{flex:1;min-width:0;min-height:var(--tap);padding:0 10px;background:#fff;border:1px solid #b5c8c0;border-radius:9px}
+#count{flex:none;min-width:3em;text-align:right;font:600 14px var(--ui);color:var(--green-text)}
+.banner{display:block;width:calc(100% - 20px);margin:8px 10px 4px;padding:11px 14px;border-radius:9px;background:#dfede7;color:#10544d;font:600 14px/1.6 var(--ui);text-align:left}
+#blindHint{font-weight:400}
+#empty{padding:28px 20px;text-align:center}
+#float{position:fixed;z-index:3;right:max(14px,calc(50vw - 326px));bottom:calc(16px + env(safe-area-inset-bottom));padding:0 18px;border-radius:22px;background:var(--green);color:#fff;box-shadow:0 2px 10px #0004;opacity:0;visibility:hidden;transform:translateY(10px);transition:.18s}
+#float.on{opacity:1;visibility:visible;transform:none}
+
+/* 課の見出しとカード */
+main{padding:0 10px 100px}
+h2{display:flex;align-items:center;gap:8px;margin:15px 4px 8px;font-size:17px;color:#19554e}
+small,h2 span,.refs span,#toc a span,.no{font:500 12px var(--ui);color:var(--muted);white-space:nowrap}
+h2 span{margin-left:auto}
+article,section{scroll-margin-top:10px}
+article{position:relative;margin:0 0 9px;padding:0 15px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.star{position:absolute;top:4px;right:4px;width:var(--tap);padding:0;font-size:24px;color:#637e7b}
+.star[aria-pressed=true]{color:#aa6000}
+.qa>summary{padding:13px 0 9px}
+.no{display:block;margin-bottom:4px;padding-right:36px;font-variant-numeric:tabular-nums}
+.topic{display:block;margin-bottom:6px;padding-right:28px;font-size:18px;line-height:1.52}
+.scene{display:block;font-size:15px;line-height:1.6}
+.scene em{display:inline-block;margin-right:7px;padding:2px 6px;border-radius:4px;background:#f0f1ed;color:#486760;font:600 12px var(--ui);vertical-align:2px}
+.topic,.aim,#empty p{text-wrap:pretty}
+.aim{display:block;margin-top:5px;color:#135d53;font-weight:600;line-height:1.55}
+.qa[open] .aim{font-weight:500}
+.cue{display:block;padding-top:6px;text-align:right;font:600 13px/1.6 var(--ui);color:#23685d}
+.cue:after{content:"";display:inline-block;width:7px;height:7px;margin:0 3px 3px 8px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.qa[open]>summary .cue:after{margin-bottom:-2px;transform:rotate(225deg)}
+.qa[open] .cue .show,.qa:not([open]) .cue .hide{display:none}
+
+/* 開いたカード */
+.claim{margin:0;padding:10px 12px;border-radius:6px;background:var(--green-pale);color:#104f49;font-size:16px;font-weight:500;line-height:1.78}
+.claim em{display:block;margin-bottom:4px;font:600 12px var(--ui);color:#236454}
+.claim b{white-space:nowrap;color:#105c52}
+.cap{margin:15px 0 8px;font:600 14px var(--ui);color:#1a554f;scroll-margin-top:14px}
+.cap.sub{margin:12px 0 6px;font-size:12px;color:#486760}
+.facts{margin:0 0 10px;padding:0;list-style:none;counter-reset:fact}
+.facts li{counter-increment:fact;display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:start;padding:7px 0;border-bottom:1px solid #f0f2ed;line-height:1.65}
+.facts li:before{content:counter(fact);margin-top:2px;border-radius:8px;background:#e7f1ed;color:#1f675d;font:600 13px/23px var(--ui);text-align:center}
+.jumps{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 12px}
+.jump,.go{padding:7px 9px;border:1px solid #d9e4de;color:var(--green-text);font-weight:400;line-height:1.65;text-align:left}
+.jump b{margin-right:4px;font-size:12px;white-space:nowrap}
+.tip,.note{margin:14px 0;color:var(--tip-ink)}
+.tip{padding:10px 12px;border-radius:8px;background:var(--tip);font-size:15px;line-height:1.75}
+.note{padding-left:12px;border-left:3px solid #e7bc7c;font-size:14px}
+.tip>b,.note>b{display:block;margin-bottom:4px;font:600 12px var(--ui);color:var(--tip-head)}
+.ref{display:inline;min-height:0;padding:0;font:inherit;color:var(--green-text);text-align:left;text-decoration:underline;text-underline-offset:3px}
+
+/* 条文 */
+.laws{border-top:1px solid #ecebe5}
+.laws>summary{position:relative;padding:11px 23px 11px 0;font:500 14px/1.65 var(--ui);color:#185954}
+.laws>summary:after{content:"＋";position:absolute;right:0;font-weight:bold}
+.laws[open]>summary:after{content:"−"}
+.legend{display:flex;align-items:center;justify-content:space-between;font-size:12px}
+.switch{color:#1b5853}
+.law{font-size:14px;line-height:1.72}
+.law h4{margin:10px 0 6px;padding:7px;background:#f2f2ec;font:650 14px/1.5 var(--ui)}
+.law p{position:relative;margin:6px 0;padding-left:36px}
+.law .item{margin-left:13px}
+.law .read b{position:absolute;left:0;font:600 12px/24px var(--ui);color:#4b6865}
+.orig,.raw .read{display:none}
+.raw .orig{display:inline}
+.raw .law p{padding-left:0}
+.raw .legend mark{background:none;color:#677}
+
+/* テキストの該当箇所 */
+.refs{padding:8px 0 11px;border-top:1px solid #ecebe5}
+.refs .cap{margin:0 0 4px}
+.refs div{display:flex;gap:8px;align-items:flex-start;padding:3px 0;font-size:13px;line-height:1.5;color:#3b5260}
+.refs div b{flex:none;min-width:42px;font-size:12px;color:#22665f;white-space:nowrap}
+.refs div span{margin-left:auto;padding-top:3px}
+
+/* カードの中のボタン */
+.actions,.recall{display:flex;gap:6px;padding:8px 0 12px}
+.actions button,.recall button,.back,.toFacts,.close{flex:1;padding:0 6px;background:var(--green-soft);color:var(--green)}
+.actions .contents{flex:.65;background:none}
+.actions .next,.recall .one{flex:1.45;background:var(--green);color:#fff}
+.close{width:100%;margin:6px 0}
+.back,.toFacts{padding:0 12px;margin:8px 0 0}
+.back{display:block;margin-right:42px}
+
+/* 暗記。見出しと要件を隠し、全部確認したら条文と解説を出す */
+.recall{display:none}
+.blind .qa:not([open]) .topic{display:none}
+.blind .qa:not([open]) .scene{padding-right:32px}
+.blind .aim{font-weight:500}
+.blind article:not(.ready) .recall{display:flex}
+.blind article:not(.ready) .facts li:not(.seen) span{display:none}
+.blind article:not(.ready) .facts li:not(.seen):after{content:"";width:74%;height:12px;margin-top:8px;border-radius:5px;background:#f0f2ef}
+.blind article:not(.ready) :is(.law-cap,.jumps,.tip,.note,.laws,.refs){display:none}
+.blind .facts li.seen:before{background:var(--green);color:#fff}
+
+/* 下から出る画面（目次・年度別・使い方） */
+dialog{width:min(100%,680px);max-width:100%;max-height:86dvh;margin:auto auto 0;padding:0 18px calc(24px + env(safe-area-inset-bottom));border:0;border-radius:18px 18px 0 0;color:inherit;overscroll-behavior:contain}
+dialog::backdrop{background:#112e3490}
+.bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:5px 0;background:#fff;border-bottom:1px solid #ddd}
+.bar b{margin-right:auto}
+.toYears{padding:0;color:var(--green-text);font-weight:700}
+#toc h3{margin:14px 0 4px;padding:9px;background:var(--green-pale);font-size:15px}
+#toc a{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid #eee;text-decoration:none}
+#toc a span:first-of-type{margin-left:auto}
+#toc a span:last-of-type{min-width:3.4em;text-align:right}
+#guide{font-size:15px}
+#guide>details,.year{border-bottom:1px solid #ddd}
+#guide>details>summary,.year summary{padding:12px 0;color:#13524e;font-weight:bold;scroll-margin-top:60px}
+#guide>details>summary:before,.year summary:before{content:"＋ ";color:#a56a2b}
+#guide>details[open]>summary:before,.year[open]>summary:before,.year details[open]>summary:before{content:"− "}
+#guide ol,#guide ul,.year ul{margin:0 0 12px;padding-left:1.4em}
+#guide li,.year li{margin:6px 0}
+#guide p{margin:0 0 12px}
+#guide .sources small{display:block;white-space:normal}
+#guide .sources a{display:inline-block;padding:4px 0}
+
+/* 年度別 */
+#years p{font-size:15px}
+.year{padding:4px 0}
+.year a{display:inline-block;min-height:var(--tap);margin-right:20px;padding:9px 0}
+.year textarea{width:100%;padding:10px;border:1px solid #94b1aa;border-radius:10px;font-size:16px;line-height:1.6}
+.year small{color:#26665d}
+.go{display:block;width:100%;margin:5px 0;font-size:15px}
+
+/* 幅の狭い画面 */
+nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
+@media(max-width:365px){
+  nav button,.actions button{font-size:12px}
+  nav button{padding:0 2px}
+  nav:has(#returnYear:not([hidden])){flex-wrap:wrap}
+  nav:has(#returnYear:not([hidden])) button{flex:1 0 30%;font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+  button:active{transform:scale(.97)}
+  .qa[open]>.claim,.facts .seen span{animation:appear .16s ease-out}
+  @keyframes appear{from{opacity:.3;transform:translateY(3px)}}
+}
+@media(prefers-reduced-motion:reduce){#float{transition:none}}

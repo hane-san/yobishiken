@@ -1,20 +1,149 @@
-from pathlib import Path
-import json,re
-root=Path(__file__).parent
-s=(root/'index.html').read_text(encoding='utf8')
-cards=json.loads((root/'cards.json').read_text(encoding='utf8'))
-ids=re.findall(r' id="([^"]+)"',s)
-assert len(ids)==len(set(ids)), 'duplicate HTML id'
-assert len(cards)==s.count('<article ')
-assert all(c['facts'] and c['marks'] and '条' in c['claim'] for c in cards)
-for target in re.findall('data-to="([^"]+)"',s):
-    assert '<mark ' in s.split('id="'+target+'"',1)[1].split('</p>',1)[0],target
-for key in re.findall('data-id="(.*?)"',s):
-    assert 'n'+key in ids
-assert s.count('class="year"')>=10
-print('OK',len(cards),'cards',s.count('data-to='),'links')
-for token in ['id="resume"','mp-position-v2','id="years"']:
-    assert token in s
-for cls in ('facts','actions','fold','next','recall'):
-    assert s.count('class="'+cls+'"')==len(cards),cls
-assert sum(len(c["facts"]) for c in cards)==s.count('<li><span>')
+"""教材データと index.html の検査。
+
+使い方: python3 verify.py        （問題があれば一覧を出し、終了コード1で終わる）
+法律の解釈や、出題趣旨と合っているかは検査できない。それは人が条文と判例を読んで確かめる。
+"""
+import re
+import sys
+from collections import Counter
+
+import build
+
+problems = []
+
+
+def check(ok, where, message):
+    if not ok:
+        problems.append(f'{where}: {message}')
+
+
+REQUIRED = ('id', 'section', 'heading', 'tag', 'title', 'story', 'goal', 'claim',
+            'facts', 'why', 'note', 'refs', 'laws', 'marks')
+SENTENCES = ('story', 'goal', 'claim', 'why', 'note')
+# 要件を、一つだけ取り出しても読める文にするための検査。「〜の不存在」のような名詞止めを見つける
+FACT_END = re.compile(r'(?:[うくぐすつぬぶむるただい]|ない)(?:（[^（）]+）)?$')
+CITATION = re.compile(
+    r'(民法|民事執行法|借地借家法|破産法|不動産登記法|民訴法|民事訴訟法|商法|会社法|憲法|令和\d+年法律\d+号)?'
+    r'(?:附則)?(\d+)条(?:の(\d+))?(?:第?(\d+)項)?')
+LAW_PREFIX = {'民事執行法': '執', '借地借家法': '借', '破産法': '破', '不動産登記法': '登', '民法': '', None: ''}
+
+
+def check_card(card, laws, ids):
+    where = f'#{card.get("id", 0):03}'
+    missing = [k for k in REQUIRED if k not in card]
+    check(not missing, where, f'項目が足りない {missing}')
+    if missing:
+        return
+    check(isinstance(card['id'], int) and 0 < card['id'] < 1000, where, 'id は1から999までの整数にする')
+    for key in ('title', 'story', 'goal', 'claim', 'why', 'refs', 'facts', 'laws', 'marks'):
+        check(card[key], where, f'{key} が空')
+    for key in SENTENCES:
+        check('。。' not in card[key], where, f'{key} の句点が重なっている')
+        if key != 'note':  # note は判例の年月日だけで終わってもよい
+            check(card[key].endswith(('。', '）')), where, f'{key} が句点で終わっていない: …{card[key][-12:]}')
+    check('条' in card['claim'], where, 'claim に根拠の条文がない')
+    check(re.match('[^。]{1,40}?は', card['claim']), where, 'claim の初めに主語（誰は）がない')
+    for fact in card['facts']:
+        check(FACT_END.search(fact), where, f'facts が文になっていない: {fact}')
+    check(len(set(card['facts'])) == len(card['facts']), where, 'facts が重複している')
+    check(len(set(card['laws'])) == len(card['laws']), where, 'laws が重複している')
+    for key in card['laws']:
+        check(key in laws, where, f'laws.json にない条文: {key}')
+    try:
+        build.split_heading(card['heading'])
+    except AttributeError:
+        check(False, where, f'heading の形が違う: {card["heading"]}')
+    texts = [card[k] for k in SENTENCES] + card['facts']
+    for text in [card[k] for k in ('story', 'goal', 'claim')] + card['facts']:
+        check(not re.search(r'#\d', text), where, f'カードの参照は why と note だけに書く: {text[:30]}')
+    for text in texts:
+        for number in re.findall(r'#(\d+)', text):
+            check(len(number) == 3 and int(number) in ids, where, f'参照先のカードがない: #{number}')
+        check(not re.search(r'(?<![#\d])\d{3}(?:番のカード|を参照|へ。)', text), where, f'カードの参照は #025 の形で書く: {text[:30]}')
+        for name, article, branch, paragraph in CITATION.findall(text):
+            prefix = LAW_PREFIX.get(name or None)
+            if prefix is None:
+                continue  # 収録していない法律
+            key = prefix + article + (f'_{branch}' if branch else '')
+            if key in laws and paragraph:
+                count = sum(1 for _, meta in laws[key][1] if meta[2] == 'par')
+                check(int(paragraph) <= count, where, f'{key.replace("_", "の")}条に{paragraph}項はない')
+    # 答案に書く条文は、その場で読めるように必ず収録する
+    for name, article, branch, _ in CITATION.findall(card['claim']):
+        prefix = LAW_PREFIX.get(name or None)
+        if prefix is not None:
+            key = prefix + article + (f'_{branch}' if branch else '')
+            check(key in card['laws'], where, f'claim の{name}{article}条{"の" + branch if branch else ""}が laws にない')
+
+
+def check_order(cards):
+    """同じ課のカードは続けて並べる。離れると、課の見出しが二つできてしまう。"""
+    seen = []
+    headings = {}
+    for card in cards:
+        if not seen or seen[-1] != card['section']:
+            check(card['section'] not in seen, f'#{card["id"]:03}', f'課 {card["section"]} が二か所に分かれている')
+            seen.append(card['section'])
+        first = headings.setdefault(card['section'], card['heading'])
+        check(first == card['heading'], f'#{card["id"]:03}', '同じ課なのに heading が違う')
+        chapter = re.search(r'<small>(.+?)</small>', card['heading'])
+        check(chapter and chapter[1] in build.CHAPTERS, f'#{card["id"]:03}', 'build.py の CHAPTERS にない章')
+
+
+def check_years(years, ids):
+    check(len(years) >= 10, 'years.txt', '年度が減っている')
+    for year in years:
+        where = f'years.txt {year.get("year")}年'
+        check(len(year) == len(build.YEAR_FIELDS), where, '欄の数が違う')
+        for i in year.get('ids', '').split():
+            check(i.isdigit() and int(i) in ids, where, f'カード {i} がない')
+        for key in ('question', 'purpose'):
+            check(re.fullmatch(r'(\d{6})?', year[key]), where, f'{key} は6桁の数字か空欄にする')
+
+
+def check_page(page, cards):
+    ids = re.findall(r'\sid="([^"]+)"', page)
+    repeated = [i for i, n in Counter(ids).items() if n > 1]
+    check(not repeated, 'index.html', f'HTML の id が重複: {repeated[:5]}')
+    known = set(ids)
+    for target in re.findall(r'data-to="([^"]+)"', page):
+        block = page.split(f'id="{target}"', 1)[1].split('</p>', 1)[0] if target in known else ''
+        check('<mark>' in block, 'index.html', f'移動先に印がない: {target}')
+    for key in re.findall(r'data-id="(\d+)"', page):
+        check(f'n{key}' in known, 'index.html', f'移動先のカードがない: {key}')
+    for name in re.findall(r'data-open="([^"]+)"', page) + re.findall(r'aria-controls="([^"]+)"', page):
+        check(name in known, 'index.html', f'開く先がない: {name}')
+    check(page.count('<article ') == len(cards), 'index.html', 'カードの数が cards.json と違う')
+    check(page.count('<li><span>') == sum(len(c['facts']) for c in cards), 'index.html', 'facts の数が cards.json と違う')
+    # 利用者の記録の保存先。名前を変えると、これまでの☆とメモが読めなくなる
+    for key in ("'mp-stars'", "'mp-year-'", "'mp-position-v2'"):
+        check(key in page, 'index.html', f'保存用のキーがない: {key}')
+    check('{{' not in page, 'index.html', '差込み位置が残っている')
+
+
+def main():
+    cards, laws, years = build.load_cards(), build.load_laws(), build.load_years()
+    ids = {c.get('id') for c in cards}
+    check(len(ids) == len(cards), 'cards.json', 'id が重複している')
+    for card in cards:
+        check_card(card, laws, ids)
+    check_order(cards)
+    check_years(years, ids)
+    try:
+        fresh = build.build()
+    except (ValueError, KeyError, AttributeError) as error:
+        check(False, 'build.py', f'組み立てられない: {error}')
+    else:
+        check_page(fresh, cards)
+        index = build.ROOT / 'index.html'
+        check(index.exists() and index.read_text(encoding='utf8') == fresh,
+              'index.html', 'ソースより古い。python3 build.py を実行する')
+    if problems:
+        print('\n'.join(problems))
+        print(f'\n{len(problems)}件の問題がある')
+        sys.exit(1)
+    print(f'OK: カード{len(cards)}件、条文{len(laws)}条、年度別{len(years)}年分')
+
+
+if __name__ == '__main__':
+    main()

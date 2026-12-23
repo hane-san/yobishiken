@@ -1,83 +1,229 @@
-"""Build a self-contained revision app. Run with Python 3.9+."""
-import re,json
+"""教材データと画面のソースから、単体で動く index.html を作る。
+
+使い方: python3 build.py
+Python 3.9 以上の標準ライブラリだけで動く。同じ入力からは、いつも同じ index.html ができる。
+"""
+import json
+import re
+from html import escape
 from pathlib import Path
-from html import escape as e
-root=Path(__file__).resolve().parent
-def read(path):return (root/path).read_text(encoding='utf8')
-cards=json.loads(read('cards.json'))
-laws=json.loads(read('laws.json'))
-byid={a['id']:a for a in cards}
-assert len(cards)==len(byid)
-nums='〇一二三四五六七八九'
-def number(m):
- v=m[0];a=c=0
- for x in v:
-  if x in nums:c=c*10+nums.index(x)
-  else:a+=(c or 1)*{'十':10,'百':100,'千':1000}[x];c=0
- return str(a+c)
-def arab(v):
- return re.sub(r'(?<=第)[一二三四五六七八九十百千]+|(?<=条の)[一二三四五六七八九十百千]+|[一二三四五六七八九十百千]+(?=箇月|年|日|週間|時間|歳|分の|パーセント)|(?<=分の)[一二三四五六七八九十百千]+',number,v)
-def statute(d):
-    keys=d['laws']
-    loc={}
-    links=[]
-    for x in d['marks']:
-        match=next(((k,i) for k in keys for i,(v,_) in enumerate(laws[k][1]) if x in v),None)
-        if not match or not x:raise ValueError((d['id'],x))
-        k,i=match
-        loc.setdefault(match,[]).append(x)
-        ref=k.replace('_','条の')+('条' if '_' not in k else '')
-        part=next((u[1] for _,u in reversed(laws[k][1][:i+1]) if u[2]=='par'),'')
-        if laws[k][1][i][1][2]=='item':part+=laws[k][1][i][1][1]
-        if len(laws[k][1])==1:part=''
-        links.append(f'<button class="jump" data-to="r{d["id"]}-{k}-{i}"><b>{ref}{part}</b> <mark class="c3">{e(arab(x))}</mark></button>')
-    body=''
-    for k in keys:
-        title,parts=laws[k]
-        body+=f'<div class="law"><h4>{arab(title).removeprefix("民法第")}</h4>'
-        for i,(v,(prefix,num,kind)) in enumerate(parts):
-            raw=e(v)
-            val=e(v[len(prefix):])
-            if (k,i) in loc:
-                for x in loc[k,i]:
-                    val=val.replace(e(x),f'<mark class="c3">{e(x)}</mark>',1)
-            body+=f'<p class="{kind}" id="r{d["id"]}-{k}-{i}"><span class="orig">{raw}</span><span class="read"><b>{num}</b>{arab(val)}</span></p>'
-        body+='</div>'
-    return ''.join(links),body
-def article(d):
-    jumps,body=statute(d)
-    ref='・'.join(d['laws']).replace('_','の')
-    claim=re.sub(r'\d+条(?:の\d+)?(?:第?\d+項)?(?:第?\d+号)?',r'<b>\g<0></b>',e(d['claim']))
-    facts=''.join(f'<li><span>{e(x)}</span></li>' for x in d['facts'])
-    factTitle=e(d.get('factTitle','要件・確認する事実'))
-    return f'''<article id="n{d['id']}" data-ref="{ref}"><details class="qa"><summary><label>{d['id']:03}　{e(d['tag'])}</label><strong class="topic">{e(d['title'])}</strong><span class="scene"><em>状況</em>{e(d['story'])}<span class="aim">{e(d['goal'])}</span></span><span class="cue"><span class="show">要件を見る　⌄</span><span class="hide">閉じる　⌃</span></span></summary>
-<h3><em>答案の書き出し</em>{claim}</h3><h5>{factTitle}</h5><ol class="facts">{facts}</ol><div class="recall"><button class="one">一つずつ確認</button><button class="reveal">すべて見る</button></div><div class="jumps">{jumps}</div>
-<aside class="tip"><b>判断の分かれ目</b>{e(d['why'])}</aside><aside>{e(d['note'])}</aside>
-<details class="laws"><summary><b>関連条文</b> {ref}</summary><div class="legend"><mark class="c3">この事例の根拠</mark><button class="switch">原文</button></div>{body}<button class="close">↑ 要件に戻る</button></details><div class="refs">{d['refs']}</div>
-<div class="actions"><button class="fold">閉じる ⌃</button><button class="contents">目次</button><button class="next">次の事例へ →</button></div></details><button class="star" aria-label="復習に追加">☆</button></article>'''
-def main():
-    out=''
-    prev=None
-    for d in cards:
-        if prev!=d['section']:
-            prev=d['section']
-            name=re.sub('<[^>]+>','',d['heading'].split('</small>')[1].split('<span>')[0]).strip()
-            if out:out+='</section>'
-            out+=f'<section id="{prev}" data-name="{name}">'+d['heading']
-        out+=article(d)
-    return out+'</section>'
-def years():
-    out='<dialog id="years"><div class="bar"><b>民法｜年度別演習</b><button onclick="years.close()">閉じる</button></div><p>過去問の論点を使った短い練習問題。事実を一部変更し、現行法で検討します。メモはこのブラウザ内に保存されます。</p>'
-    for line in read('years.txt').splitlines():
-        y,q,a,title,task,check,ids=line.split('|')
-        links=''.join(f'<a target="_blank" rel="noopener" href="https://www.moj.go.jp/content/001{pdf}.pdf">{label} ↗</a>' for pdf,label in [(q,'問題'),(a,'出題趣旨')] if pdf)
-        buttons=''.join(f'<button class="go" data-id="{i}">{int(i):03}　{e(byid[int(i)]["title"])}</button>' for i in ids.split())
-        out+=f'''<details class="year"><summary>{y}年　{e(title)}</summary>{links}<p>{e(task)}</p><textarea rows="4" aria-label="{y}年の答案構成" data-year="{y}" placeholder="請求の根拠 → 相手の反論 → 再反論 → 結論"></textarea><small></small>
-<details><summary>書いた後に確認</summary><ul>'''+''.join('<li>'+e(t)+'</li>' for t in check.split('／'))+'</ul></details>'+buttons+'</details>'
-    return out+'</dialog>'
-s=read('page.html')
-for name,value in [('cards',main()),('years',years()),('js',read('study.js')),('session',read('session.js')),('style',read('study.css'))]:
-    assert '{{'+name+'}}' in s
-    s=s.replace('{{'+name+'}}',value)
-(root/'index.html').write_text(s,encoding='utf8')
-print(len(cards),'cards',len(laws),'articles',len(read('years.txt').splitlines()),'years')
+
+ROOT = Path(__file__).resolve().parent
+
+# 目次と検索に使う章の名前。カードの heading には「第1章」の部分だけがある
+CHAPTERS = {
+    '第1章': '総則',
+    '第2章': '物権',
+    '第3章': '債権総論',
+    '第4章': '契約各論',
+    '第5章': '事務管理・不当利得・不法行為',
+    '第6章': '債権の履行確保',
+    '第7章': '親族',
+    '第8章': '相続',
+}
+YEAR_FIELDS = ('year', 'question', 'purpose', 'title', 'task', 'checks', 'ids')
+
+
+def read(name):
+    return (ROOT / name).read_text(encoding='utf8')
+
+
+def load_cards():
+    return json.loads(read('cards.json'))
+
+
+def load_laws():
+    return json.loads(read('laws.json'))
+
+
+def load_years():
+    return [dict(zip(YEAR_FIELDS, line.split('|'))) for line in read('years.txt').splitlines() if line]
+
+
+# ---------- 数字の表記 ----------
+
+DIGITS = '〇一二三四五六七八九'
+UNITS = {'十': 10, '百': 100, '千': 1000}
+
+
+def to_number(match):
+    total = current = 0
+    for ch in match[0]:
+        if ch in DIGITS:
+            current = current * 10 + DIGITS.index(ch)
+        else:
+            total += (current or 1) * UNITS[ch]
+            current = 0
+    return str(total + current)
+
+
+def arab(text):
+    """条番号、期間、割合などの漢数字だけを算用数字に直す。「一部」「一方」などは直さない。"""
+    return re.sub(
+        r'(?<=第)[一二三四五六七八九十百千]+'
+        r'|(?<=条の)[一二三四五六七八九十百千]+'
+        r'|[一二三四五六七八九十百千]+(?=箇月|年|日|週間|時間|歳|分の|パーセント)'
+        r'|(?<=分の)[一二三四五六七八九十百千]+',
+        to_number, text)
+
+
+# ---------- カード ----------
+
+def split_heading(heading):
+    """'<h2><small>第1章</small> 代理<span>p.13</span></h2>' を ('第1章', '代理', 'p.13') に分ける。"""
+    return re.fullmatch(r'<h2><small>(.+?)</small> (.+?)<span>(.+?)</span></h2>', heading).groups()
+
+
+def card_links(html, titles):
+    """「#025」のような3桁の参照を、そのカードへ移動するボタンに変える。"""
+    def button(match):
+        number = int(match[1])
+        if number not in titles:
+            raise ValueError(f'参照先のカードがない: #{match[1]}')
+        label = escape(f'{match[1]} {titles[number]}')
+        return f'<button class="ref" data-id="{number}" aria-label="{label}へ移動">#{match[1]}</button>'
+    return re.sub(r'#(\d{3})(?!\d)', button, html)
+
+
+def law_label(key):
+    """'121_2' を '121条の2' に、'借10' を '借10条' に直す。"""
+    number, _, branch = key.partition('_')
+    return number + '条' + (f'の{branch}' if branch else '')
+
+
+def statute(card, laws):
+    """条文の本文と、根拠になる文言から条文へ移動するボタンを作る。"""
+    marked = {}
+    jumps = []
+    for phrase in card['marks']:
+        place = next(((key, i) for key in card['laws']
+                      for i, (text, _) in enumerate(laws[key][1]) if phrase in text), None)
+        if not phrase or not place:
+            raise ValueError(f'#{card["id"]:03} の marks が条文にない: {phrase!r}')
+        key, i = place
+        marked.setdefault(place, []).append(phrase)
+        paragraphs = laws[key][1]
+        part = ''
+        if len(paragraphs) > 1:
+            part = next((meta[1] for _, meta in reversed(paragraphs[:i + 1]) if meta[2] == 'par'), '')
+            if paragraphs[i][1][2] == 'item':
+                part += paragraphs[i][1][1]
+            if '_' in key and part.endswith('項'):
+                part = '第' + part  # 「121条の21項」と読めてしまうのを防ぐ
+        jumps.append(f'<button class="jump" data-to="r{card["id"]}-{key}-{i}">'
+                     f'<b>{law_label(key)}{part}</b> <mark>{escape(arab(phrase))}</mark></button>')
+    body = ''
+    for key in card['laws']:
+        title, paragraphs = laws[key]
+        body += f'<div class="law"><h4>{arab(title).removeprefix("民法第")}</h4>'
+        for i, (text, (prefix, label, kind)) in enumerate(paragraphs):
+            shown = escape(text[len(prefix):])
+            for phrase in marked.get((key, i), []):
+                shown = shown.replace(escape(phrase), f'<mark>{escape(phrase)}</mark>', 1)
+            body += (f'<p class="{kind}" id="r{card["id"]}-{key}-{i}"><span class="orig">{escape(text)}</span>'
+                     f'<span class="read"><b>{label}</b>{arab(shown)}</span></p>')
+        body += '</div>'
+    return ''.join(jumps), body
+
+
+def article(card, laws, titles):
+    number = f'{card["id"]:03}'
+    jumps, body = statute(card, laws)
+    refs = '・'.join(card['laws']).replace('_', 'の')
+    claim = re.sub(r'\d+条(?:の\d+)?(?:第?\d+項)?(?:第?\d+号)?', r'<b>\g<0></b>', escape(card['claim']))
+    facts = ''.join(f'<li><span>{escape(x)}</span></li>' for x in card['facts'])
+    facts_title = escape(card.get('factTitle', '要件・確認する事実'))
+
+    def text(value):
+        return card_links(escape(value), titles)
+
+    note = f'<aside class="note"><b>判例・補足</b><span>{text(card["note"])}</span></aside>' if card['note'] else ''
+    return f'''<article id="n{card['id']}" data-ref="{refs}"><details class="qa"><summary><span class="no">{number}　{escape(card['tag'])}</span><strong class="topic">{escape(card['title'])}</strong><span class="scene"><em>状況</em><span class="story">{escape(card['story'])}</span></span><span class="aim">{escape(card['goal'])}</span><span class="cue"><span class="show">要件を見る</span><span class="hide">閉じる</span></span></summary>
+<p class="claim"><em>答案の書き出し</em><span>{claim}</span></p>
+<h3 class="cap">{facts_title}</h3><ol class="facts">{facts}</ol><div class="recall"><button class="one">一つずつ確認</button><button class="reveal">すべて見る</button></div>
+<h3 class="cap sub law-cap">根拠になる文言（押すと条文へ）</h3><div class="jumps">{jumps}</div>
+<aside class="tip"><b>判断の分かれ目</b><span>{text(card['why'])}</span></aside>{note}
+<details class="laws"><summary><b>関連条文</b> {refs}</summary><div class="legend"><mark>この事例の根拠</mark><button class="switch">漢数字の原文で見る</button></div>{body}<button class="close">↑ 要件に戻る</button></details>
+<div class="refs"><h3 class="cap sub">テキストの該当箇所</h3>{card['refs']}</div>
+<div class="actions"><button class="fold">閉じる</button><button class="contents">目次</button><button class="next">次の事例へ →</button></div></details><button class="star" aria-label="{number}を復習に入れる" aria-pressed="false">☆</button></article>
+'''
+
+
+def card_list(cards, laws):
+    titles = {c['id']: c['title'] for c in cards}
+    out = ''
+    section = None
+    for card in cards:
+        if card['section'] != section:
+            section = card['section']
+            chapter, name, _ = split_heading(card['heading'])
+            out += '</section>' if out else ''
+            out += f'<section id="{section}" data-name="{chapter} {CHAPTERS[chapter]} {name}">{card["heading"]}\n'
+        out += article(card, laws, titles)
+    return out + '</section>'
+
+
+def contents(cards):
+    """目次。章と課の見出しは cards.json の heading から作る。"""
+    counts = {}
+    for card in cards:
+        counts[card['section'], card['heading']] = counts.get((card['section'], card['heading']), 0) + 1
+    out = ''
+    chapter = None
+    for (section, heading), count in counts.items():
+        now, name, page = split_heading(heading)
+        if now != chapter:
+            chapter = now
+            out += f'<h3>{chapter}　{CHAPTERS[chapter]}</h3>'
+        out += f'<a href="#{section}">{name}<span>{count}件</span><span>{page}</span></a>'
+    return out
+
+
+# ---------- 年度別 ----------
+
+def year_list(years, titles):
+    out = ('<dialog id="years" aria-label="年度別演習"><div class="bar"><b>年度別演習</b><button data-close>閉じる</button></div>'
+           '<p>過去問の論点を使った短い練習問題です。事実の一部を変え、現行法で検討します。'
+           'メモはこのブラウザの中に自動で保存されます。</p>')
+    for year in years:
+        links = ''.join(
+            f'<a target="_blank" rel="noopener" href="https://www.moj.go.jp/content/001{pdf}.pdf">{label} ↗</a>'
+            for pdf, label in [(year['question'], '問題（PDF）'), (year['purpose'], '出題趣旨（PDF）')] if pdf)
+        checks = ''.join(f'<li>{card_links(escape(x), titles)}</li>' for x in year['checks'].split('／'))
+        related = ''.join(f'<button class="go" data-id="{i}">{int(i):03}　{escape(titles[int(i)])}</button>'
+                          for i in year['ids'].split())
+        name = year['year']
+        out += (f'<details class="year"><summary>{name}年　{escape(year["title"])}</summary>{links}'
+                f'<p>{card_links(escape(year["task"]), titles)}</p>'
+                f'<textarea rows="4" aria-label="{name}年の答案構成" data-year="{name}" '
+                'placeholder="請求の根拠 → 相手の反論 → 再反論 → 結論"></textarea><small role="status"></small>'
+                f'<details><summary>書いた後に確認すること</summary><ul>{checks}</ul></details>'
+                f'<h3 class="cap sub">関連するカード</h3>{related}</details>\n')
+    return out + '</dialog>'
+
+
+# ---------- 組立て ----------
+
+def build():
+    cards, laws, years = load_cards(), load_laws(), load_years()
+    titles = {c['id']: c['title'] for c in cards}
+    if len(titles) != len(cards):
+        raise ValueError('カードの id が重複している')
+    page = card_links(read('page.html'), titles)
+    parts = {
+        'style': read('style.css').rstrip(),
+        'cards': card_list(cards, laws),
+        'toc': contents(cards),
+        'years': year_list(years, titles),
+        'yearRange': f'{years[0]["year"]}〜{years[-1]["year"]}年',
+        'app': read('app.js').rstrip(),
+    }
+    found = set(re.findall(r'\{\{(\w+)\}\}', page))
+    if found != set(parts):
+        raise ValueError(f'page.html の差込み位置が合わない: {found ^ set(parts)}')
+    return re.sub(r'\{\{(\w+)\}\}', lambda m: parts[m[1]], page)
+
+
+if __name__ == '__main__':
+    (ROOT / 'index.html').write_text(build(), encoding='utf8')
+    print(f'index.html を作成: カード{len(load_cards())}件、条文{len(load_laws())}条、年度別{len(load_years())}年分')
