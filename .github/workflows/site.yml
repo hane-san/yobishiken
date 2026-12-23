@@ -30,10 +30,6 @@ jobs:
         run: node ui-test.cjs
       - name: 画面の検査（Safari 系の WebKit）
         run: node ui-test.cjs webkit
-      - uses: actions/upload-artifact@v4
-        with:
-          name: index
-          path: index.html
 
   publish:
     needs: check
@@ -48,20 +44,18 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
-        with:
-          ref: gh-pages
-      - uses: actions/download-artifact@v5
-        with:
-          name: index
-          path: ${{ runner.temp }}/new
       - name: gh-pages に反映
         run: |
-          cp "$RUNNER_TEMP/new/index.html" index.html
+          python3 build.py
+          git fetch --depth=1 origin gh-pages
+          git worktree add -B gh-pages "$RUNNER_TEMP/site" FETCH_HEAD
+          cp index.html "$RUNNER_TEMP/site/"
+          cd "$RUNNER_TEMP/site"
           if git diff --quiet; then echo "変更なし"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "公開: ${GITHUB_SHA::7}"
-          git push
+          git push origin gh-pages
           # 自動の push では Pages の作り直しが始まらないことがあるので、明示的に頼む
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::Pages の作り直しを頼めなかった"
       - name: 公開されたことを確かめる
