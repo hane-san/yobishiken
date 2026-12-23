@@ -27,14 +27,14 @@ def line_of(card_id):
 def show(card):
     chapter, name, page = build.split_heading(card['heading'])
     print(f'#{card["id"]:03} {card["title"]}　{card["tag"]}'.rstrip())
-    print(f'  場所　　{chapter} {name}（section {card["section"]}、{page}）　cards.json:{line_of(card["id"])}')
+    print(f'  場所　　{chapter} {name}（section {card["section"]}{"、" + page if page else ""}）　cards.json:{line_of(card["id"])}')
     print(f'  状況　　{card["story"]}')
     print(f'  目標　　{card["goal"]}')
     print(f'  書出し　{card["claim"]}')
     print(f'  {card.get("factTitle", "要件・確認する事実")}')
     for i, fact in enumerate(card['facts'], 1):
         print(f'    {i}. {fact}')
-    print(f'  分かれ目　{card["why"]}')
+    print('  分かれ目　' + card['why'].replace('\n', '\n　　　　　　'))
     if card['note']:
         print(f'  補足　　{card["note"]}')
     print(f'  条文　　{" ".join(card["laws"])}')
@@ -57,7 +57,7 @@ def main():
             sections.setdefault((card['section'], card['heading']), []).append(f'{card["id"]:03}')
         for (section, heading), ids in sections.items():
             chapter, name, page = build.split_heading(heading)
-            print(f'{section}　{chapter} {name}（{page}、{len(ids)}件）\n    {" ".join(ids)}')
+            print(f'{section}　{chapter} {name}（{page + "、" if page else ""}{len(ids)}件）\n    {" ".join(ids)}')
     elif args.command == 'show':
         for word in args.words:
             number = int(word.lstrip('#'))

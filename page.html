@@ -26,11 +26,15 @@
   <input type="search" id="q" placeholder="例　94条　民37　詐欺 第三者" aria-label="カードを検索" autocomplete="off" enterkeyhint="search">
   <output id="count" for="q"></output>
 </div>
-<p id="blindHint" class="banner" hidden>暗記中です。状況だけを読み、誰が何を根拠に何を求めるかを考えてから、カードを開いてください。要件は一つずつ表示できます。</p>
+<div id="blindHint" class="banner" hidden>
+  <p>暗記中です。状況だけを読み、誰が何を根拠に何を求めるかを考えてから、カードを開いてください。要件は一つずつ表示できます。</p>
+  <button id="shuffle" aria-pressed="false">順不同で出す</button>
+</div>
 <button id="resume" class="banner" hidden></button>
 <div id="empty" role="status" hidden></div>
 
 <main>{{cards}}</main>
+<template id="lawTexts">{{laws}}</template>
 
 <button id="float" data-open="toc" aria-label="目次を開く">目次</button>
 
@@ -53,7 +57,8 @@
       <li>「年度別」で過去問の論点を練習し、設問ごとに請求、反論、再反論、結論をメモします。</li>
       <li>仕上げに、原問を時間内に全文起案し、法務省の出題趣旨と照らし合わせます。</li>
     </ol>
-    <p>「暗記」を押すと、カードの見出しと要件を隠します。カードを開いて「一つずつ確認」を押すと、要件が順に表示されます。すべて確認すると、条文と解説も表示されます。</p>
+    <p>「目次」では、課の名前を押すとその課の初めへ、右の「＋」を押すと事例の題の一覧へ進めます。端末を夜用の配色（ダークモード）にすると、画面も暗い配色に変わります。</p>
+    <p>「暗記」を押すと、カードの見出しと要件を隠します。カードを開いて「一つずつ確認」を押すと、要件が順に表示されます。すべて確認すると、条文と解説も表示されます。「順不同で出す」を押すと、「次の事例へ」で進む先が毎回変わります。「復習」と一緒に使うと、☆を付けたカードだけを順不同で練習できます。</p>
   </details>
 
   <details>
@@ -62,7 +67,7 @@
       <li><b>条文番号</b>　「541条」「121条の2」。民法以外は「借地借家法10条」又は「借10」のように、法律の名前か頭文字を付けます（民事執行法は執、破産法は破、不動産登記法は登）。</li>
       <li><b>言葉</b>　「背信的悪意者」「同時履行」。空白で区切ると、すべてを含むカードに絞れます（例「541条 解除」）。</li>
       <li><b>カード番号</b>　「#25」。数字だけを入れると、その番号の条文を使うカードと、その番号のカードの両方が出ます。</li>
-      <li><b>テキストの番号</b>　「民37」。カードの末尾に、対応するテキストの目次番号と頁があります。</li>
+      <li><b>テキストの番号</b>　「民37」。カードの末尾に、対応するテキストの目次番号と頁があります。テキストにない論点のカードには、この欄がありません。</li>
       <li><b>論証</b>　「論証」と入れると、論証を練習するカードだけが並びます。</li>
     </ul>
   </details>
@@ -106,7 +111,7 @@
 
   <details>
     <summary>法令の版と、これからの改正</summary>
-    <p>条文は、e-Gov法令APIから2026年12月19日時点の版を取得しました。2027年1月1日を指定しても同じ版でした。受験する年の<a href="https://www.moj.go.jp/content/001428442.pdf">試験の基準になる法令</a>を確認してください。</p>
+    <p>条文は、e-Gov法令APIから2026年12月23日時点の版と照合しました。2027年1月1日を指定しても同じ版でした。受験する年の<a href="https://www.moj.go.jp/content/001428442.pdf">試験の基準になる法令</a>を確認してください。</p>
     <p><b>まだ施行されていない改正</b></p>
     <ul>
       <li><a href="https://www.moj.go.jp/MINJI/minji07_00410.html">成年後見と遺言の見直し</a>（令和8年法律45号、令和8年6月24日公布）。後見と保佐を廃止して補助に一元化する部分は、公布から2年6か月以内に施行されます。自筆証書遺言の押印を不要とする部分は、公布から1年以内に施行されます。どちらも施行前の条文で説明しています（#001・#137）。</li>
@@ -114,11 +119,11 @@
     </ul>
     <p><b>収録した法令</b></p>
     <ul class="sources">
-      <li><a href="https://laws.e-gov.go.jp/law/129AC0000000089">民法</a>　<a href="https://laws.e-gov.go.jp/api/2/law_data/129AC0000000089?asof=2026-12-19">取得した版</a><small>129AC0000000089_20260624_508AC0000000045</small></li>
-      <li><a href="https://laws.e-gov.go.jp/law/354AC0000000004">民事執行法</a>　<a href="https://laws.e-gov.go.jp/api/2/law_data/354AC0000000004?asof=2026-12-19">取得した版</a><small>354AC0000000004_20260521_505AC0000000053</small></li>
-      <li><a href="https://laws.e-gov.go.jp/law/403AC0000000090">借地借家法</a>　<a href="https://laws.e-gov.go.jp/api/2/law_data/403AC0000000090?asof=2026-12-19">取得した版</a><small>403AC0000000090_20260521_504AC0000000048</small></li>
-      <li><a href="https://laws.e-gov.go.jp/law/416AC0000000075">破産法</a>　<a href="https://laws.e-gov.go.jp/api/2/law_data/416AC0000000075?asof=2026-12-19">取得した版</a><small>416AC0000000075_20260521_505AC0000000053</small></li>
-      <li><a href="https://laws.e-gov.go.jp/law/416AC0000000123">不動産登記法</a>　<a href="https://laws.e-gov.go.jp/api/2/law_data/416AC0000000123?asof=2026-12-19">取得した版</a><small>416AC0000000123_20260624_508AC0000000046</small></li>
+      <li><a href="https://laws.e-gov.go.jp/law/129AC0000000089">民法</a>　<a href="https://laws.e-gov.go.jp/api/2/law_data/129AC0000000089?asof=2026-12-23">取得した版</a><small>129AC0000000089_20260624_508AC0000000045</small></li>
+      <li><a href="https://laws.e-gov.go.jp/law/354AC0000000004">民事執行法</a>　<a href="https://laws.e-gov.go.jp/api/2/law_data/354AC0000000004?asof=2026-12-23">取得した版</a><small>354AC0000000004_20260521_505AC0000000053</small></li>
+      <li><a href="https://laws.e-gov.go.jp/law/403AC0000000090">借地借家法</a>　<a href="https://laws.e-gov.go.jp/api/2/law_data/403AC0000000090?asof=2026-12-23">取得した版</a><small>403AC0000000090_20260521_504AC0000000048</small></li>
+      <li><a href="https://laws.e-gov.go.jp/law/416AC0000000075">破産法</a>　<a href="https://laws.e-gov.go.jp/api/2/law_data/416AC0000000075?asof=2026-12-23">取得した版</a><small>416AC0000000075_20260521_505AC0000000053</small></li>
+      <li><a href="https://laws.e-gov.go.jp/law/416AC0000000123">不動産登記法</a>　<a href="https://laws.e-gov.go.jp/api/2/law_data/416AC0000000123?asof=2026-12-23">取得した版</a><small>416AC0000000123_20260624_508AC0000000046</small></li>
     </ul>
   </details>
 

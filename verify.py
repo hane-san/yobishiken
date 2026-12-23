@@ -20,6 +20,7 @@ def check(ok, where, message):
 REQUIRED = ('id', 'section', 'heading', 'tag', 'title', 'story', 'goal', 'claim',
             'facts', 'why', 'note', 'refs', 'laws', 'marks')
 SENTENCES = ('story', 'goal', 'claim', 'why', 'note')
+WHY_PARAGRAPH = 140  # why の一段落の上限
 # 要件を、一つだけ取り出しても読める文にするための検査。「〜の不存在」のような名詞止めを見つける
 FACT_END = re.compile(r'(?:[うくぐすつぬぶむるただい]|ない)(?:（[^（）]+）)?$')
 # 要件の欄に「〜を確認する」「〜を示す」のような作業の指示を混ぜない。答案に写せず、暗記でも答えにならない
@@ -45,6 +46,9 @@ def check_card(card, laws, ids):
         if key != 'note':  # note は判例の年月日だけで終わってもよい
             check(card[key].endswith(('。', '）')), where, f'{key} が句点で終わっていない: …{card[key][-12:]}')
     check('条' in card['claim'], where, 'claim に根拠の条文がない')
+    for part in card['why'].split('\n'):  # 長い段落は、狭い画面では文字の壁に見える
+        check(part.endswith('。'), where, f'why の段落が句点で終わっていない: …{part[-12:]}')
+        check(len(part) <= WHY_PARAGRAPH, where, f'why の段落が{len(part)}字ある。改行で分けるか、文を減らす')
     check(re.match('[^。]{1,40}?は', card['claim']), where, 'claim の初めに主語（誰は）がない')
     for fact in card['facts']:
         check(FACT_END.search(fact), where, f'facts が文になっていない: {fact}')
@@ -72,6 +76,9 @@ def check_card(card, laws, ids):
             if key in laws and paragraph:
                 count = sum(1 for _, meta in laws[key][1] if meta[2] == 'par')
                 check(int(paragraph) <= count, where, f'{key.replace("_", "の")}条に{paragraph}項はない')
+            for other in ('借', '執', '破', '登'):  # 特別法の条文は、法律名がないと民法の条文に見える
+                if not name and other + key in card['laws'] and key not in card['laws']:
+                    check(False, where, f'{article}条に法律名を付ける: {text[:30]}')
     # 答案に書く条文は、その場で読めるように必ず収録する
     for name, article, branch, _ in CITATION.findall(card['claim']):
         prefix = LAW_PREFIX.get(name or None)
@@ -110,9 +117,13 @@ def check_page(page, cards):
     repeated = [i for i, n in Counter(ids).items() if n > 1]
     check(not repeated, 'index.html', f'HTML の id が重複: {repeated[:5]}')
     known = set(ids)
-    for target in re.findall(r'data-to="([^"]+)"', page):
-        block = page.split(f'id="{target}"', 1)[1].split('</p>', 1)[0] if target in known else ''
-        check('<mark>' in block, 'index.html', f'移動先に印がない: {target}')
+    texts = {}
+    for key, body in re.findall(r'<div class="law" data-law="([^"]+)">(.*?)</div>', page, re.S):
+        check(key not in texts, 'index.html', f'条文が重複: {key}')
+        texts[key] = re.findall(r'<span class="read"><b>[^<]*</b>(.*?)</span></p>', body)
+    for key, i, phrase in re.findall(r'data-to="r\d+-([^"]+)-(\d+)"><b>[^<]*</b> <mark>(.*?)</mark>', page):
+        found = key in texts and int(i) < len(texts[key]) and phrase in texts[key][int(i)]
+        check(found, 'index.html', f'移動先の条文に語句がない: {key} {phrase}')
     for key in re.findall(r'data-id="(\d+)"', page):
         check(f'n{key}' in known, 'index.html', f'移動先のカードがない: {key}')
     for name in re.findall(r'data-open="([^"]+)"', page) + re.findall(r'aria-controls="([^"]+)"', page):

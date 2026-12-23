@@ -94,44 +94,53 @@ def law_label(key):
     return number + '条' + (f'の{branch}' if branch else '')
 
 
-def statute(card, laws):
-    """条文の本文と、根拠になる文言から条文へ移動するボタンを作る。"""
-    marked = {}
-    jumps = []
+def read_text(text, prefix):
+    """条文の一段落を、項や号の番号を除き、算用数字に直して返す。"""
+    return arab(text[len(prefix):])
+
+
+def jump_buttons(card, laws):
+    """根拠になる文言から、条文のその段落へ移動するボタンを作る。"""
+    out = ''
     for phrase in card['marks']:
         place = next(((key, i) for key in card['laws']
                       for i, (text, _) in enumerate(laws[key][1]) if phrase in text), None)
         if not phrase or not place:
             raise ValueError(f'#{card["id"]:03} の marks が条文にない: {phrase!r}')
         key, i = place
-        marked.setdefault(place, []).append(phrase)
         paragraphs = laws[key][1]
+        shown = arab(phrase)
+        if shown not in read_text(paragraphs[i][0], paragraphs[i][1][0]):
+            raise ValueError(f'#{card["id"]:03} の marks が、数字の途中で切れている: {phrase!r}')
         part = ''
-        if len(paragraphs) > 1:
-            part = next((meta[1] for _, meta in reversed(paragraphs[:i + 1]) if meta[2] == 'par'), '')
-            if paragraphs[i][1][2] == 'item':
-                part += paragraphs[i][1][1]
-            if '_' in key and part.endswith('項'):
-                part = '第' + part  # 「121条の21項」と読めてしまうのを防ぐ
-        jumps.append(f'<button class="jump" data-to="r{card["id"]}-{key}-{i}">'
-                     f'<b>{law_label(key)}{part}</b> <mark>{escape(arab(phrase))}</mark></button>')
-    body = ''
-    for key in card['laws']:
-        title, paragraphs = laws[key]
-        body += f'<div class="law"><h4>{arab(title).removeprefix("民法第")}</h4>'
-        for i, (text, (prefix, label, kind)) in enumerate(paragraphs):
-            shown = escape(text[len(prefix):])
-            for phrase in marked.get((key, i), []):
-                shown = shown.replace(escape(phrase), f'<mark>{escape(phrase)}</mark>', 1)
-            body += (f'<p class="{kind}" id="r{card["id"]}-{key}-{i}"><span class="orig">{escape(text)}</span>'
-                     f'<span class="read"><b>{label}</b>{arab(shown)}</span></p>')
-        body += '</div>'
-    return ''.join(jumps), body
+        if sum(meta[2] == 'par' for _, meta in paragraphs) > 1:  # 項が一つだけの条は「891条5号」と書く
+            part = next(meta[1] for _, meta in reversed(paragraphs[:i + 1]) if meta[2] == 'par')
+        if paragraphs[i][1][2] == 'item':
+            part += paragraphs[i][1][1]
+        if part and '_' in key:
+            part = '第' + part  # 「121条の21項」と読めてしまうのを防ぐ
+        out += (f'<button class="jump" data-to="r{card["id"]}-{key}-{i}">'
+                f'<b>{law_label(key)}{part}</b> <mark>{escape(shown)}</mark></button>')
+    return out
+
+
+def law_texts(cards, laws):
+    """条文の本文。同じ条文を何枚ものカードで使うので、一度だけ書き出す。カードへは app.js が写す。"""
+    used = {key for card in cards for key in card['laws']}
+    out = ''
+    for key, (title, paragraphs) in laws.items():
+        if key not in used:
+            continue
+        out += f'<div class="law" data-law="{key}"><h4>{arab(title).removeprefix("民法第")}</h4>'
+        for text, (prefix, label, kind) in paragraphs:
+            out += (f'<p class="{kind}"><span class="orig">{escape(text)}</span>'
+                    f'<span class="read"><b>{label}</b>{escape(read_text(text, prefix))}</span></p>')
+        out += '</div>\n'
+    return out
 
 
 def article(card, laws, titles):
     number = f'{card["id"]:03}'
-    jumps, body = statute(card, laws)
     refs = '・'.join(card['laws']).replace('_', 'の')
     claim = re.sub(r'\d+条(?:の\d+)?(?:第?\d+項)?(?:第?\d+号)?', r'<b>\g<0></b>', escape(card['claim']))
     facts = ''.join(f'<li><span>{escape(x)}</span></li>' for x in card['facts'])
@@ -140,14 +149,15 @@ def article(card, laws, titles):
     def text(value):
         return card_links(escape(value), titles)
 
+    why = ''.join(f'<span>{text(part)}</span>' for part in card['why'].split('\n'))  # 改行ごとに段落にする
     sources = f'<div class="refs"><h3 class="cap sub">テキストの該当箇所</h3>{card["refs"]}</div>\n' if card['refs'] else ''
     note = f'<aside class="note"><b>判例・補足</b><span>{text(card["note"])}</span></aside>' if card['note'] else ''
     return f'''<article id="n{card['id']}" data-ref="{refs}"><details class="qa"><summary><span class="no">{number}　{escape(card['tag'])}</span><strong class="topic">{escape(card['title'])}</strong><span class="scene"><em>状況</em><span class="story">{escape(card['story'])}</span></span><span class="aim">{escape(card['goal'])}</span><span class="cue"><span class="show">要件を見る</span><span class="hide">閉じる</span></span></summary>
 <p class="claim"><em>答案の書き出し</em><span>{claim}</span></p>
 <h3 class="cap">{facts_title}</h3><ol class="facts">{facts}</ol><div class="recall"><button class="one">一つずつ確認</button><button class="reveal">すべて見る</button></div>
-<h3 class="cap sub law-cap">根拠になる文言（押すと条文へ）</h3><div class="jumps">{jumps}</div>
-<aside class="tip"><b>判断の分かれ目</b><span>{text(card['why'])}</span></aside>{note}
-<details class="laws"><summary><b>関連条文</b> {refs}</summary><div class="legend"><mark>この事例の根拠</mark><button class="switch">漢数字の原文で見る</button></div>{body}<button class="close">↑ 要件に戻る</button></details>
+<h3 class="cap sub law-cap">根拠になる文言（押すと条文へ）</h3><div class="jumps">{jump_buttons(card, laws)}</div>
+<aside class="tip"><b>判断の分かれ目</b>{why}</aside>{note}
+<details class="laws"><summary><b>関連条文</b> {refs}</summary><div class="legend"><mark>この事例の根拠</mark><button class="switch">漢数字の原文で見る</button></div><div class="texts"></div><button class="close">↑ 要件に戻る</button></details>
 {sources}<div class="actions"><button class="fold">閉じる</button><button class="contents">目次</button><button class="next">次の事例へ →</button></div></details><button class="star" aria-label="{number}を復習に入れる" aria-pressed="false">☆</button></article>
 '''
 
@@ -178,7 +188,8 @@ def contents(cards):
         if now != chapter:
             chapter = now
             out += f'<h3>{chapter}　{CHAPTERS[chapter]}</h3>'
-        out += f'<a href="#{section}">{name}<span>{count}件</span>{f"<span>{page}</span>" if page else ""}</a>'
+        out += (f'<div class="row"><a href="#{section}">{name}<span>{count}件</span><span>{page}</span></a>'
+                f'<button class="more" data-section="{section}" aria-expanded="false" aria-label="{name}の事例の題を見る"></button></div>')
     return out
 
 
@@ -216,6 +227,7 @@ def build():
     parts = {
         'style': read('style.css').rstrip(),
         'cards': card_list(cards, laws),
+        'laws': law_texts(cards, laws),
         'toc': contents(cards),
         'years': year_list(years, titles),
         'yearRange': f'{years[0]["year"]}〜{years[-1]["year"]}年',

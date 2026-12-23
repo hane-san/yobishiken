@@ -37,6 +37,7 @@ test('横にはみ出さない', async page => {
   assert.equal(await overflow(), 0)
   await page.click('#openAll')
   await page.evaluate(() => document.querySelectorAll('.laws').forEach(law => law.open = true))
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('.texts')).every(box => box.firstChild))
   assert.equal(await overflow(), 0)
   for (const id of ['toc', 'years', 'guide']) {
     await page.evaluate(id => {
@@ -103,6 +104,17 @@ test('カード：開く、根拠の条文へ移動、要件に戻る、次へ�
   assert.equal(await inView(page, '#n201'), true)
 })
 
+test('条文：根拠の語句のすべてに、移動先の条文で印が付く', async page => {
+  const missing = await page.evaluate(() => {
+    for (const card of cards) fillLaws(card)
+    return Array.from(document.querySelectorAll('.jump')).filter(jump => {
+      const paragraph = document.getElementById(jump.dataset.to), phrase = jump.querySelector('mark').textContent
+      return !paragraph || !Array.from(paragraph.querySelectorAll('.read mark')).some(mark => mark.textContent === phrase)
+    }).map(jump => jump.dataset.to)
+  })
+  assert.deepEqual(missing, [])
+})
+
 test('条文：漢数字の原文と算用数字を切り替える', async page => {
   await page.click('#n1 .qa>summary')
   await page.click('#n1 .laws>summary')
@@ -150,6 +162,70 @@ test('暗記：見出しと要件を隠し、一つずつ見せる', async page 
   assert.equal(await page.locator('#n201 .facts span').last().isVisible(), true)
   await page.click('#blind')
   assert.equal(await page.locator('#n1 .topic').isVisible(), true)
+})
+
+test('暗記の順不同：☆を付けた3枚を、一巡するまで重ならずに出す', async page => {
+  for (const id of ['n1', 'n2', 'n5']) await page.click(`#${id} .star`)
+  await page.click('#fav')
+  await page.click('#blind')
+  await page.click('#shuffle')
+  const current = () => page.evaluate(() => document.activeElement.closest('article').id)
+  const seen = [await current()]
+  for (let i = 0; i < 2; i++) {
+    await page.click(`#${seen.at(-1)} .qa>summary`)
+    await page.click(`#${seen.at(-1)} .next`)
+    seen.push(await current())
+  }
+  assert.deepEqual([...seen].sort(), ['n1', 'n2', 'n5'])
+  assert.equal(await page.locator('.next.last').count(), 0)
+  await page.click('#blind')
+  assert.equal(await page.locator('.next.last').count(), 1)
+})
+
+test('目次：課の事例の題を開き、カードへ移動する', async page => {
+  await page.click('nav [data-open=toc]')
+  await page.click('#toc .more >> nth=0')
+  const titles = page.locator('#toc .titles button')
+  assert.equal(await titles.count(), await page.locator('main>section').first().locator('article').count())
+  await titles.nth(3).click()
+  await settle(page)
+  const id = await page.locator('article').nth(3).getAttribute('id')
+  assert.equal(await inView(page, '#' + id), true)
+  assert.equal(await page.locator(`#${id} .qa`).getAttribute('open'), null)
+})
+
+test('昼と夜の配色で、文字と背景の明暗の差が4.5以上ある', async page => {
+  await page.click('#n2 .star')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(() => {
+    const card = document.getElementById('n1')
+    card.querySelector('.qa').open = true
+    jumpToLaw(card.querySelector('.jump'))
+    document.getElementById('blindHint').hidden = false
+  })
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    for (const id of ['', 'toc', 'years', 'guide']) {
+      const weak = await page.evaluate(id => {
+        const panel = id && document.getElementById(id)
+        if (panel) { panel.querySelectorAll('details').forEach(d => d.open = true); panel.showModal() }
+        const rgb = color => color.match(/[\d.]+/g).map(Number)
+        const light = color => rgb(color).slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+          .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0)
+        const ground = el => { for (; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (rgb(c)[3] !== 0) return c } return 'rgb(255,255,255)' }
+        const found = new Set()
+        for (const el of (panel || document.body).querySelectorAll(panel ? '*' : 'header *,nav *,.banner,.banner *,h2,h2 *,#n1 *,#n2 *')) {
+          if (!el.checkVisibility() || !Array.from(el.childNodes).some(n => n.nodeType === 3 && n.data.trim())) continue
+          const [a, b] = [light(getComputedStyle(el).color), light(ground(el))].sort((x, y) => y - x)
+          const ratio = (a + .05) / (b + .05)
+          if (ratio < 4.5) found.add(`${el.tagName}.${el.className} ${ratio.toFixed(2)}`)
+        }
+        if (panel) panel.close()
+        return [...found]
+      }, id)
+      assert.deepEqual(weak, [], `${colorScheme} ${id}`)
+    }
+  }
 })
 
 test('☆：付ける、絞り込む、開き直しても残る', async page => {
@@ -284,6 +360,9 @@ async function shoot(browser, url, dir) {
   await shot('02-card')
   await page.click('#n1 .jump >> nth=1')
   await shot('03-law')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await shot('03-law-dark')
+  await page.emulateMedia({ colorScheme: 'light' })
   await page.click('#n1 .fold')
   await page.evaluate(() => scrollTo(0, 0))
   await page.click('#blind')

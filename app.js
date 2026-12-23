@@ -12,6 +12,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 let favOnly = false   // ☆を付けたカードだけを表示しているか
 let allOpen = false   // 「全て開く」を押した状態か
+let shuffled = false  // 暗記で、カードを順不同で出しているか
 const isBlind = () => document.body.classList.contains('blind')
 const visible = () => cards.filter(card => !card.hidden)
 
@@ -54,6 +55,39 @@ function toggleStar(card) {
 }
 cards.forEach(paintStar)
 
+// ---------- 条文 ----------
+// 条文の本文は、template 要素の lawTexts に一つずつある。カードの条文を開いた時に写し、根拠の語句に印を付ける
+
+const lawTexts = new Map(all('.law', $('#lawTexts').content).map(law => [law.dataset.law.replace('_', 'の'), law]))
+const lawText = name => lawTexts.get(name)
+
+function fillLaws(card) {
+  const box = $('.texts', card)
+  if (box.firstChild) return
+  for (const name of card.laws) {
+    const law = lawText(name).cloneNode(true)
+    // この id は「続きから」の位置の保存にも使う
+    all('p', law).forEach((p, i) => p.id = 'r' + card.id.slice(1) + '-' + law.dataset.law + '-' + i)
+    box.append(law)
+  }
+  for (const jump of all('.jump', card)) highlight(document.getElementById(jump.dataset.to), $('mark', jump).textContent)
+}
+function highlight(paragraph, phrase) {
+  for (const node of $('.read', paragraph).childNodes) {
+    const at = node.nodeType === Node.TEXT_NODE ? node.data.indexOf(phrase) : -1
+    if (at < 0) continue
+    const range = document.createRange()
+    range.setStart(node, at)
+    range.setEnd(node, at + phrase.length)
+    range.surroundContents(document.createElement('mark'))
+    return
+  }
+}
+// どの操作で開いても本文が入るように、開いたことを一か所で受ける
+document.addEventListener('toggle', event => {
+  if (event.target.matches('.laws') && event.target.open) fillLaws(event.target.closest('article'))
+}, true)
+
 // ---------- 検索と絞り込み ----------
 
 const LAW_NAMES = { 借地借家法: '借', 民事執行法: '執', 不動産登記法: '登', 破産法: '破' }
@@ -63,9 +97,10 @@ const normalize = text => text.normalize('NFKC').replace(/\s/g, '').toLowerCase(
   .replace(OKURIGANA, (...found) => found.slice(1).find(x => typeof x === 'string'))
 
 for (const card of cards) {
-  const parts = all('.no,.topic,.story,.aim,.claim>span,.facts span,.jump,.tip>span,.note>span,.refs div,h4', card)
-  card.words = normalize([card.closest('section').dataset.name, card.dataset.ref, ...parts.map(x => x.textContent)].join(' '))
+  const parts = all('.no,.topic,.story,.aim,.claim>span,.facts span,.jump,.tip>span,.note>span,.refs div', card)
   card.laws = card.dataset.ref.split('・')
+  const lawTitles = card.laws.map(name => $('h4', lawText(name)))
+  card.words = normalize([card.closest('section').dataset.name, card.dataset.ref, ...[...parts, ...lawTitles].map(x => x.textContent)].join(' '))
   card.texts = all('.refs b', card).map(x => x.textContent)
 }
 
@@ -114,14 +149,17 @@ function filter() {
   if (!count) showEmpty(tests.length > 0)
   showResume()
 
-  // 最後のカードでは、次へ進む代わりに先頭へ戻る
+  labelNext()
+}
+
+// 最後のカードでは、次へ進む代わりに先頭へ戻る。順不同のときは、最後のカードがない
+function labelNext() {
   all('.next.last').forEach(next => { next.classList.remove('last'); next.textContent = '次の事例へ →' })
   const last = visible().at(-1)
-  if (last) {
-    const next = $('.next', last)
-    next.classList.add('last')
-    next.textContent = '先頭へ ↑'
-  }
+  if (!last || shuffled) return
+  const next = $('.next', last)
+  next.classList.add('last')
+  next.textContent = '先頭へ ↑'
 }
 
 function showEmpty(searching) {
@@ -189,12 +227,37 @@ function setBlind(on) {
   blindBtn.setAttribute('aria-pressed', on)
   blindBtn.textContent = on ? '暗記中' : '暗記'
   $('#blindHint').hidden = !on
+  setShuffled(false)
   cards.forEach(card => reveal(card, 0))
   setAllOpen(false)
   showResume()
 }
 openAllBtn.onclick = () => keepPlace(() => setAllOpen(!allOpen))
 blindBtn.onclick = () => keepPlace(() => setBlind(!isBlind()))
+
+// 暗記の順不同。表示中のカードを、一巡するまで重ならないように出す
+const drawn = new Set()
+function setShuffled(on) {
+  shuffled = on
+  drawn.clear()
+  $('#shuffle').textContent = on ? '順番どおりに戻す' : '順不同で出す'
+  $('#shuffle').setAttribute('aria-pressed', on)
+  labelNext()
+}
+function drawCard(current) {
+  if (current) drawn.add(current)
+  const others = visible().filter(card => card !== current)
+  let rest = others.filter(card => !drawn.has(card))
+  if (!rest.length) { drawn.clear(); rest = others }
+  const card = rest[Math.floor(Math.random() * rest.length)]
+  drawn.add(card)
+  return card
+}
+$('#shuffle').onclick = () => {
+  setShuffled(!shuffled)
+  const card = shuffled && drawCard()
+  if (card) moveTo(card)
+}
 
 // 暗記で、要件を先頭から count 個だけ見せる
 function reveal(card, count) {
@@ -225,14 +288,17 @@ function attachReturn(paragraph) {
   paragraph.after(back)
 }
 function jumpToLaw(jump) {
-  const law = $('.laws', jump.closest('article')), paragraph = document.getElementById(jump.dataset.to)
+  const card = jump.closest('article'), law = $('.laws', card)
+  fillLaws(card)
+  const paragraph = document.getElementById(jump.dataset.to)
   law.open = true
   setRaw(law, false)
   attachReturn(paragraph)
   const text = $('mark', jump).textContent
   const hit = all('.read mark', paragraph).find(mark => mark.textContent === text)
   ;(hit || paragraph).scrollIntoView({ block: 'center' })
-  if (!calm.matches) paragraph.animate([{ background: '#ffedb6' }, { background: 'transparent' }], 900)
+  const flash = getComputedStyle(document.documentElement).getPropertyValue('--mark')
+  if (!calm.matches) paragraph.animate([{ background: flash }, { background: 'transparent' }], 900)
 }
 function moveTo(card) {
   $('summary', card).focus({ preventScroll: true })
@@ -304,7 +370,7 @@ document.addEventListener('click', event => {
   if (target.matches('.fold')) closeCard(card, card)
   if (target.matches('.next')) {
     const list = visible()
-    closeCard(card, list[list.indexOf(card) + 1])
+    closeCard(card, shuffled ? drawCard(card) : list[list.indexOf(card) + 1])
   }
   if (target.matches('.qa>summary')) {
     // この時点では、まだ開閉前の状態が入っている
@@ -338,6 +404,24 @@ all('#toc a').forEach(link => link.onclick = event => {
   tocPanel.close()
   resetFilter()
   document.getElementById(decodeURIComponent(link.hash).slice(1)).scrollIntoView()
+})
+
+// 目次の「＋」で、その課の事例の題を並べる
+all('#toc .more').forEach(more => more.onclick = () => {
+  const open = more.getAttribute('aria-expanded') === 'false', row = more.parentElement
+  more.setAttribute('aria-expanded', open)
+  if (!open) return row.nextElementSibling.remove()
+  const list = document.createElement('ul')
+  list.className = 'titles'
+  for (const card of all('article', document.getElementById(more.dataset.section))) {
+    const item = document.createElement('li'), button = document.createElement('button'), number = document.createElement('small')
+    number.textContent = $('.no', card).textContent.slice(0, 3)
+    button.append(number, $('.topic', card).textContent)
+    button.onclick = () => { tocPanel.close(); resetFilter(); moveTo(card) }
+    item.append(button)
+    list.append(item)
+  }
+  row.after(list)
 })
 
 // 年度別のメモ
@@ -456,6 +540,7 @@ function restore() {
   if (allOpen !== !!state.allOpen) setAllOpen(!!state.allOpen)
   const law = $('.laws', card)
   $('.qa', card).open = state.opened
+  if (state.law) fillLaws(card)
   law.open = state.law
   setRaw(law, !!state.raw)
   reveal(card, state.seen || 0)
