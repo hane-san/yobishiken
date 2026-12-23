@@ -80,12 +80,15 @@ def split_heading(heading):
 def card_links(html, titles):
     """「#025」のような3桁の参照を、そのカードへ移動するボタンに変える。"""
     def button(match):
-        number = int(match[1])
+        before, digits, after = match.groups()
+        number = int(digits)
         if number not in titles:
-            raise ValueError(f'参照先のカードがない: #{match[1]}')
-        label = escape(f'{match[1]} {titles[number]}')
-        return f'<button class="ref" data-id="{number}" aria-label="{label}へ移動">#{match[1]}</button>'
-    return re.sub(r'#(\d{3})(?!\d)', button, html)
+            raise ValueError(f'参照先のカードがない: #{digits}')
+        label = escape(f'{digits} {titles[number]}')
+        link = f'<button class="ref" data-id="{number}" aria-label="{label}へ移動">#{digits}</button>'
+        # ボタンの前後では改行の禁則が働かないので、「）。」だけが次の行の頭に落ちないように一緒に包む
+        return f'<span class="hold">{before}{link}{after}</span>' if before or after else link
+    return re.sub(r'(（?)#(\d{3})(?!\d)([）。、・]*)', button, html)
 
 
 def law_label(key):
@@ -151,7 +154,11 @@ def article(card, laws, titles):
 
     why = ''.join(f'<span>{text(part)}</span>' for part in card['why'].split('\n'))  # 改行ごとに段落にする
     sources = f'<div class="refs"><h3 class="cap sub">テキストの該当箇所</h3>{card["refs"]}</div>\n' if card['refs'] else ''
-    note = f'<aside class="note"><b>判例・補足</b><span>{text(card["note"])}</span></aside>' if card['note'] else ''
+    notes = ''
+    for part in card['note'].split('\n'):
+        date, bar, gist = part.partition('｜')  # 判例は「年月日｜要旨」。年月日を太字にして見分けやすくする
+        notes += f'<span><b>{text(date)}</b>　{text(gist)}</span>' if bar else f'<span>{text(part)}</span>'
+    note = f'<aside class="note"><b>判例・補足</b>{notes}</aside>' if card['note'] else ''
     return f'''<article id="n{card['id']}" data-ref="{refs}"><details class="qa"><summary><span class="no">{number}　{escape(card['tag'])}</span><strong class="topic">{escape(card['title'])}</strong><span class="scene"><em>状況</em><span class="story">{escape(card['story'])}</span></span><span class="aim">{escape(card['goal'])}</span><span class="cue"><span class="show">要件を見る</span><span class="hide">閉じる</span></span></summary>
 <p class="claim"><em>答案の書き出し</em><span>{claim}</span></p>
 <h3 class="cap">{facts_title}</h3><ol class="facts">{facts}</ol><div class="recall"><button class="one">一つずつ確認</button><button class="reveal">すべて見る</button></div>

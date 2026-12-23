@@ -36,7 +36,7 @@ def show(card):
         print(f'    {i}. {fact}')
     print('  分かれ目　' + card['why'].replace('\n', '\n　　　　　　'))
     if card['note']:
-        print(f'  補足　　{card["note"]}')
+        print('  補足　　' + card['note'].replace('\n', '\n　　　　　　'))
     print(f'  条文　　{" ".join(card["laws"])}')
     print(f'  印　　　{" / ".join(card["marks"])}')
     print('  テキスト　' + re.sub(r'<[^>]+>', ' ', card['refs'].replace('</div>', '、')).strip(' 、'))

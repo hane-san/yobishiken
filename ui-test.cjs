@@ -40,6 +40,8 @@ test('横にはみ出さない', async page => {
   await page.evaluate(() => document.querySelectorAll('.laws').forEach(law => law.open = true))
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.texts')).every(box => box.firstChild))
   assert.equal(await overflow(), 0)
+  const broken = await page.evaluate(() => Array.from(document.querySelectorAll('article .hold')).filter(x => x.getClientRects().length !== 1).length)
+  assert.equal(broken, 0, 'カードへのリンクの前後のかっこや句点が、次の行に落ちている')
   for (const id of ['toc', 'years', 'guide']) {
     await page.evaluate(id => {
       const panel = document.getElementById(id)

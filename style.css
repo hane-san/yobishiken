@@ -88,8 +88,10 @@ article{position:relative;margin:0 0 9px;padding:0 15px;background:var(--card);b
 .tip{padding:10px 12px;border-radius:8px;background:var(--tip);font-size:15px;line-height:1.75}
 .note{padding-left:12px;border-left:3px solid var(--tip-line);font-size:14px}
 .tip>b,.note>b{display:block;margin-bottom:4px;font:600 12px var(--ui);color:var(--tip-head)}
-.tip>span{display:block}
-.tip>span+span{margin-top:.6em}
+.tip>span,.note>span{display:block}
+.tip>span+span,.note>span+span{margin-top:.6em}
+.note>span>b{font-weight:600}
+.hold{white-space:nowrap}
 .ref{display:inline;min-height:0;padding:0;font:inherit;color:var(--green-text);text-align:left;text-decoration:underline;text-underline-offset:3px}
 
 /* 条文 */

@@ -37,6 +37,7 @@ python3 build.py              # index.html を作る
 python3 verify.py             # 検査する
 python3 law.py add 94 借10    # 条文の原文を e-Gov から取って足す
 python3 law.py check          # 収録した条文が、今の e-Gov と同じか確かめる
+python3 hanrei.py 170         # カードの判例を、裁判所の裁判要旨と並べて見る
 python3 -m http.server 8000 --bind 127.0.0.1   # http://127.0.0.1:8000/ で見る
 ```
 

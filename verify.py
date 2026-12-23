@@ -29,6 +29,8 @@ TASK_END = re.compile(
 CITATION = re.compile(
     r'(民法|民事執行法|借地借家法|破産法|不動産登記法|民訴法|民事訴訟法|商法|会社法|憲法|令和\d+年法律\d+号)?'
     r'(?:附則)?(\d+)条(?:の(\d+))?(?:第?(\d+)項)?')
+PRECEDENT = re.compile(r'(?:最[大高]?|大)[判決][昭平令大](?:元|\d+)・\d+・\d+')
+PRECEDENT_LINE = re.compile(f'^{PRECEDENT.pattern}(?:（[^（）]+）)?｜.')
 LAW_PREFIX = {'民事執行法': '執', '借地借家法': '借', '破産法': '破', '不動産登記法': '登', '民法': '', None: ''}
 
 
@@ -43,8 +45,10 @@ def check_card(card, laws, ids):
         check(card[key], where, f'{key} が空')
     for key in SENTENCES:
         check('。。' not in card[key], where, f'{key} の句点が重なっている')
-        if key != 'note':  # note は判例の年月日だけで終わってもよい
-            check(card[key].endswith(('。', '）')), where, f'{key} が句点で終わっていない: …{card[key][-12:]}')
+        check(not card[key] or card[key].endswith(('。', '）')), where, f'{key} が句点で終わっていない: …{card[key][-12:]}')
+    for part in card['note'].split('\n'):  # 年月日だけでは、何を判断した判例か分からない
+        check(len(PRECEDENT.findall(part)) == len(PRECEDENT_LINE.findall(part)), where,
+              f'note の判例は、一件ごとに改行し「年月日｜要旨。」の形で書く: {part[:30]}')
     check('条' in card['claim'], where, 'claim に根拠の条文がない')
     for part in card['why'].split('\n'):  # 長い段落は、狭い画面では文字の壁に見える
         check(part.endswith('。'), where, f'why の段落が句点で終わっていない: …{part[-12:]}')
