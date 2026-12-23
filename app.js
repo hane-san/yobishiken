@@ -228,13 +228,15 @@ function setAllOpen(on, from) {
 function openGradually(from) {
   const job = opening, start = cards.indexOf(from)
   const rest = [...cards.slice(start), ...cards.slice(0, start).reverse()]
+  let left = 0  // Safari は1px 未満を動かせない。残った端数を次の回へ回し、ずれがたまらないようにする
   const step = count => {
     if (job !== opening) return
-    const top = from.getBoundingClientRect().top
+    const top = from.getBoundingClientRect().top - left
     rest.splice(0, count).forEach(card => $('.qa', card).open = true)
     // 上のカードが開いても、読んでいる場所を動かさない
     const moved = from.getBoundingClientRect().top - top
     if (moved) scrollBy(0, moved)
+    left = (from.getBoundingClientRect().top - top) % 1
     if (rest.length) setTimeout(step, 0, 20)
   }
   step(6)
