@@ -36,7 +36,7 @@ node ui-test.cjs                   # 画面の検査（約30秒）
 node ui-test.cjs shots <フォルダ>  # 各画面の画像を保存
 ```
 
-直したら `build.py` → `verify.py`。`page.html`、`style.css`、`app.js`、`build.py` を触ったら `ui-test.cjs` も実行し、画像を撮って目で見る。`index.html` もソースと一緒にコミットする。
+直したら `build.py` → `verify.py`。`page.html`、`style.css`、`app.js`、`build.py` を触ったら `ui-test.cjs` も実行し、画像を撮って目で見る。カードを一枚だけ開いて見る方法と、壊しにいくときの観点は `/verify` にある。`index.html` もソースと一緒にコミットする。
 
 ## 守ること
 
