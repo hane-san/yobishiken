@@ -1,0 +1,51 @@
+/* 色と寸法。見た目を変えるときは、まずここを直す */
+:root{
+  --ground:#17524b; --ground-deep:#0e3a35; --on:#fff; --on-soft:#cfe3dd; --edge:#8fb8ae;
+  --accent:#ffe08a; --sheet:#fff; --rule:#dfe9e5; --page-edge:#dcdcdc;
+  --tap:44px;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--on);font:16px/1.7 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip;overflow-anchor:none}
+body.reading{background:var(--sheet)}
+button,label,input{font:inherit;color:inherit;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* PDFを選ぶ画面 */
+#home{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px clamp(24px,6vw,72px);align-items:center;max-width:1080px;margin:auto;padding:16px clamp(16px,5vw,56px)}
+h1{margin:0 0 .3em;font-size:clamp(28px,3.9vw,42px);line-height:1.25}
+#home p{margin:0 0 .5em}
+#home .small{font-size:14px;line-height:1.6;color:var(--on-soft)}
+#home #message{font-weight:600;color:var(--accent)}
+#toApp{display:inline-flex;align-items:center;min-height:var(--tap);text-underline-offset:3px}
+.open{position:relative;display:grid;place-items:center;height:clamp(180px,62vh,380px);background:var(--sheet);color:var(--ground);border-radius:14px;overflow:hidden;font-size:24px;font-weight:700;box-shadow:0 10px 0 var(--ground-deep);cursor:pointer}
+.open::before{content:"";position:absolute;inset:26px 30px;background:repeating-linear-gradient(var(--rule) 0 7px,transparent 7px 24px)}
+.open b{position:relative;padding:14px 30px;border-radius:99px;background:var(--ground);color:var(--on)}
+.open input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+.open:focus-within{outline:4px solid var(--accent);outline-offset:4px}
+@media(max-width:600px){#home{grid-template-columns:minmax(0,1fr);align-content:center}.open{height:230px}}
+
+/* 頁。読んでいる間は、これだけが見える */
+#pages{max-width:1200px;margin:auto;background:var(--sheet);-webkit-tap-highlight-color:transparent}
+.page{position:relative;overflow:hidden;box-shadow:inset 0 -1px var(--page-edge)}
+.page canvas{position:absolute;display:block}
+
+/* 画面をたたいたときだけ出す帯 */
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px));background:var(--ground);font-size:15px}
+#bar label,#bar button{display:flex;align-items:center;gap:8px;min-height:var(--tap);padding:0 4px;background:none;border:0;cursor:pointer;white-space:nowrap}
+#bar button{padding:0 12px;border:1px solid var(--edge);border-radius:8px}
+#number{min-width:5.5em;text-align:center;font-variant-numeric:tabular-nums}
+#seek{flex:1 1 150px;height:var(--tap);accent-color:var(--accent)}
+#trim{width:20px;height:20px;accent-color:var(--accent)}
+#lack,#extra{flex-basis:100%;margin:0}
+#lack{text-align:center;color:var(--accent)}
+#extra{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:3px;white-space:nowrap}
+#extra>*{flex:none}
+
+/* PDFの上に開く要件カード */
+#cards{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--ground);color:var(--on)}
+#cards[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
+#cards iframe{width:100%;height:100%;border:0;background:#f5f4ee}
+#cards button{min-height:var(--tap);padding:4px 12px;background:none;border:0;font-weight:600;cursor:pointer}
+@media(orientation:landscape){#cards[open]{grid-template:minmax(0,1fr)/minmax(0,1fr) auto}#cards button{width:66px;font-size:14px;line-height:1.5}}

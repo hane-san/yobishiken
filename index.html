@@ -40,7 +40,8 @@ em{font-style:normal}
 /* 上部の操作。画面には固定しない */
 header{display:flex;align-items:center;gap:4px;padding:6px 12px;background:var(--green-dark);color:#fff}
 .brand{margin-right:auto;font:bold 16px/1.5 serif}
-header button{padding:0 6px;font-size:13px;color:#e2eeeb}
+header button,header a{padding:0 6px;font-size:13px;color:#e2eeeb}
+header a{display:flex;align-items:center;min-height:var(--tap);font-family:var(--ui);font-weight:600;text-decoration:none}
 nav{display:flex;gap:3px;padding:5px 6px;border-bottom:1px solid var(--line)}
 nav button{flex:1 1 auto;padding:0 3px;white-space:nowrap;color:var(--green-text)}
 nav button.active{background:var(--green);color:#fff}
@@ -198,6 +199,7 @@ nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
 
 <header>
   <span class="brand">民法　請求と要件</span>
+  <a id="toReader" href="reader/">PDF</a>
   <button data-open="years">年度別</button>
   <button data-open="guide">使い方</button>
 </header>
@@ -4193,6 +4195,17 @@ nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
   </details>
 
   <details>
+    <summary>自分のPDFを読む</summary>
+    <p>上の「PDF」を押すと、端末にあるPDFを、下へスクロールするだけで読める画面が開きます。横向きにすると、文字が大きくなります。</p>
+    <ul>
+      <li>読んでいる間は、頁番号もボタンも表示しません。画面を軽くたたくと帯が出て、スクロールすると消えます。</li>
+      <li>帯には、見えている頁の条文が並びます。押すと、その条文を使うカードがPDFの上に開きます。並ぶのは、カードのある条文だけです。民法の本では「94条」のような番号だけの条文も拾い、ほかの本では「民法94条」のように法律の名前があるものを拾います。</li>
+      <li>ファイルは毎回選びます。同じファイルなら、前に読んだ所から始まります。ファイルは端末の外へ送りません。</li>
+      <li>PDFの画面をホーム画面に追加し、そこから開くと、ブラウザの帯も消えます。</li>
+    </ul>
+  </details>
+
+  <details>
     <summary>設例で見る　土地明渡し</summary>
     <p>Ｘの土地に、Ｙの建物が建っている。Ｙは「借りている」と答えた。Ｘは、Ｙが無断で占有していることを最初から証明する必要があるか。</p>
     <p><b>請求原因</b>　Ｘは元の所有者Ａから甲土地を買い受けた。Ｙは甲土地の上に乙建物を所有し、甲土地を占有している。そこでＸは、甲土地の所有権に基づく返還請求として、乙建物を収去して甲土地を明け渡すよう求める<span class="hold">（<button class="ref" data-id="25" aria-label="025 建物収去土地明渡請求へ移動">#025</button>）。</span>無断であることまで、Ｘが先に証明する必要はない。</p>
@@ -4211,7 +4224,7 @@ nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
 
   <details id="backup">
     <summary>記録の控えと引継ぎ</summary>
-    <p>☆と年度別のメモは、このブラウザの中だけに保存されます。別の端末には引き継がれず、ブラウザの設定や、長い間開かなかったことによって消える場合もあります。ときどき控えを保存してください。</p>
+    <p>☆と年度別のメモは、このブラウザの中だけに保存されます。別の端末には引き継がれず、ブラウザの設定や、長い間開かなかったことによって消える場合もあります。ときどき控えを保存してください。iPhoneでは、ホーム画面から開いた画面の記録は、Safariの記録とは別になります。</p>
     <div class="actions"><button id="export">控えを保存</button><button id="import">控えを読み込む</button></div>
     <input type="file" id="importFile" accept="application/json,.json" hidden>
     <p id="backupStatus" role="status"></p>
@@ -4294,6 +4307,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 let favOnly = false   // ☆を付けたカードだけを表示しているか
 let allOpen = false   // 「全て開く」を押した状態か
 let shuffled = false  // 暗記で、カードを順不同で出しているか
+const embedded = parent !== window   // PDFを読む画面（reader/）の上に開かれているか
 const isBlind = () => document.body.classList.contains('blind')
 const visible = () => cards.filter(card => !card.hidden)
 
@@ -4797,7 +4811,7 @@ const POSITION_KEY = 'mp-position-v2'
 let prior = loadJSON(POSITION_KEY), active = false, saveTimer
 
 function savePlace() {
-  if (!active) return
+  if (!active || embedded) return   // PDFの上で開いたカードでは、「続きから」の位置を変えない
   const line = innerHeight * .46, rect = el => el.getBoundingClientRect()
   const list = visible(), card = list.find(x => rect(x).bottom > line) || list.at(-1)
   if (!card) return
@@ -4820,7 +4834,7 @@ function savePlace() {
 function showResume() {
   const card = prior?.id && document.getElementById(prior.id)
   const list = $('main'), before = list.offsetTop
-  resume.hidden = !card || isBlind() || favOnly || !findBox.hidden
+  resume.hidden = !card || embedded || isBlind() || favOnly || !findBox.hidden
   if (!card) return
   const place = prior.dialog ? '年度別演習'
     : $('.no', card).textContent.slice(0, 3) + '　' + (prior.blind ? '暗記' : $('.topic', card).textContent)
@@ -4871,6 +4885,14 @@ for (const name of ['scroll', 'click', 'input']) addEventListener(name, schedule
 yearsPanel.addEventListener('scroll', schedule, { passive: true })
 addEventListener('pagehide', savePlace)
 document.addEventListener('visibilitychange', () => { if (document.hidden) savePlace() })
+
+// ---------- PDFを読む画面とのつなぎ ----------
+
+// 「?q=94条」を付けて開くと、その語で検索した状態から始まる
+const asked = new URLSearchParams(location.search).get('q')
+if (asked) { q.value = asked; findBox.hidden = false }
+// 一つのファイルとして手元で開いたときは、PDFを読む画面がない
+$('#toReader').hidden = embedded || location.protocol === 'file:'
 
 filter()
 </script>
