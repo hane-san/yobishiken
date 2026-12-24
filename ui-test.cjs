@@ -520,12 +520,16 @@ test('PDF：頁の条文からカードを開き、読んでいた所へ戻る�
   assert.equal(await app.locator('#q').inputValue(), '94条')
   assert.ok(await app.locator('article:not([hidden])').count() < 40)
   assert.equal(await app.locator('#toReader').isHidden() && await app.locator('#resume').isHidden(), true)
+  // 重ねた画面の動きにつられて、下の頁が動いた場合
+  await page.evaluate(() => scrollBy(0, 500))
   await app.locator('#n10 .star').click()
   await app.locator('#n10 .qa>summary').click()
   await settle(page)
   await page.click('#cards button')
   await page.waitForSelector('#cards', { state: 'detached' })
-  assert.ok(Math.abs(await placeOf(page) - 2) < .01)
+  await settle(page)
+  const back = await placeOf(page)
+  assert.ok(Math.abs(back - 2) < .01, `戻った位置が ${back}`)
   assert.deepEqual(await page.evaluate(() => [localStorage['mp-stars'], localStorage['mp-position-v2']]), ['["n10"]', '{"id":"n25","offset":0}'])
 })
 

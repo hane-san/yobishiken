@@ -22,6 +22,7 @@ export function createReader({ library, storageKey }) {
   let trim = true, margin = null, width = 0
   let place = { i: 0, f: 0 }   // 読んでいる位置。頁と、その頁の上からの割合
   let busy = null, frame = 0, saveTimer = 0, holdBar = 0
+  let held = false         // 上に別の画面を重ねているか
   const listeners = []
 
   // ---------- 読んだ位置 ----------
@@ -298,16 +299,16 @@ export function createReader({ library, storageKey }) {
 
   addEventListener('scroll', () => {
     // 端末の向きが変わった直後は、幅より先に位置の数字が動く。並べ直すまで、前の位置を守る
-    if (!pdf || sheet.hidden || sheet.clientWidth !== width) return
+    if (!pdf || held || sheet.hidden || sheet.clientWidth !== width) return
     place = findPlace()
     if (performance.now() > holdBar) bar.hidden = true
     if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw() })
     clearTimeout(saveTimer)
     saveTimer = setTimeout(savePlace, 250)
   }, { passive: true })
-  new ResizeObserver(() => {
+  new ResizeObserver(() => requestAnimationFrame(() => {
     if (pdf && !sheet.hidden && sheet.clientWidth && sheet.clientWidth !== width) layout(place)
-  }).observe(sheet)
+  })).observe(sheet)
   addEventListener('pagehide', savePlace)
   document.addEventListener('visibilitychange', () => { if (document.hidden) savePlace() })
   $('file').addEventListener('change', event => { open(event.target.files[0]); event.target.value = '' })
@@ -331,6 +332,9 @@ export function createReader({ library, storageKey }) {
     visible: () => visiblePages().map(page => page.i),
     sample: count => sample(pages, count).map(page => page.i),
     textOf,
+    // Safari では、上に重ねた画面の中で動いた分だけ、下の頁も動くことがある。重ねる間は、読んでいた位置を守る
+    hold() { held = true },
+    release() { held = false; if (pdf) { keepBar(); go(place) } },
     onBar: listener => listeners.push(listener),   // 帯が出たとき、帯で頁を移ったとき
   }
 }

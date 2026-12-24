@@ -89,9 +89,10 @@ export function linkCards(reader) {
     frame.src = '../?q=' + encodeURIComponent(query)
     back.textContent = 'PDFに戻る'
     back.onclick = () => dialog.close()
-    dialog.onclose = () => dialog.remove()
+    dialog.onclose = () => { dialog.remove(); reader.release() }
     dialog.append(frame, back)
     document.body.append(dialog)
+    reader.hold()
     dialog.showModal()
   }
 }
