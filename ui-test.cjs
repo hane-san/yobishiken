@@ -553,6 +553,17 @@ test('PDF：読めないファイルでは理由を出し、別のファイル�
   assert.equal(await page.locator('#home').isVisible() && await page.locator('#message').isHidden(), true)
 })
 
+test('PDF：部品が届く前に選んでも開く', async page => {
+  let arrive
+  const late = new Promise(resolve => { arrive = resolve })
+  await page.route('**/reader/reader.js', async route => { await late; await route.continue() })
+  await page.goto(page.url() + 'reader/', { waitUntil: 'commit' })
+  await page.setInputFiles('#file', { name: 'a.pdf', mimeType: 'application/pdf', buffer: makePDF() })
+  arrive()
+  await painted(page)
+  await page.waitForSelector('.page canvas')
+})
+
 // 本体が要件アプリに頼っていないこと。頼り始めると、別のアプリへ移せなくなる
 test('PDF：要件アプリとのつなぎを外しても、本体だけで動く', async page => {
   await page.route('**/reader/', async route => {

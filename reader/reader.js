@@ -311,12 +311,14 @@ export function createReader({ library, storageKey }) {
   })).observe(sheet)
   addEventListener('pagehide', savePlace)
   document.addEventListener('visibilitychange', () => { if (document.hidden) savePlace() })
-  $('file').addEventListener('change', event => { open(event.target.files[0]); event.target.value = '' })
+  const choose = () => { open($('file').files[0]); $('file').value = '' }
+  $('file').addEventListener('change', choose)
   addEventListener('dragover', event => event.preventDefault())
   addEventListener('drop', event => { event.preventDefault(); open(event.dataTransfer.files[0]) })
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
   $('install').hidden = navigator.standalone !== false   // iPhone と iPad のブラウザで開いているときだけ案内する
   showLast()
+  if ($('file').files.length) choose()   // 通信が遅く、この部品が届く前に選ばれていた場合
 
   // ---------- ほかの部品に渡すもの ----------
 
