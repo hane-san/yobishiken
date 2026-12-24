@@ -1,6 +1,7 @@
 // index.html を本物のブラウザで動かし、学習に使う操作を一通り確かめる。
 //   node ui-test.cjs              Chromium で実行
 //   node ui-test.cjs webkit       Safari と同じ系統の WebKit で実行
+//   node ui-test.cjs chromium PDF 名前に「PDF」を含む項目だけを実行
 //   node ui-test.cjs shots <dir>  各画面の画像を <dir> に保存（見た目を目で確かめるとき）
 // Playwright が必要。Claude Code のクラウド環境には入っている。
 const assert = require('node:assert/strict')
@@ -377,6 +378,193 @@ test('押す場所は、指で押せる大きさがある', async page => {
   assert.deepEqual(small, [])
 })
 
+// ---------- PDFを読む画面（reader/） ----------
+
+// 検査用のPDF。書体を埋め込まず、文字の対応表も確かめる。outside の頁だけ、余白の外にも文字を置く
+function makePDF({ count = 12, lines = ['民法の頁です。', '民法94条2項、96条3項の第三者', '刑法235条', '541条の催告'], outside = 0 } = {}) {
+  const hex = text => Buffer.from(text, 'utf16le').swap16().toString('hex')
+  const at = (x, y, text) => `BT /F1 16 Tf 1 0 0 1 ${x} ${y} Tm <${hex(text)}> Tj ET`
+  const objects = ['<</Type/Catalog/Pages 2 0 R>>', '',
+    '<</Type/Font/Subtype/Type0/BaseFont/HeiseiMin-W3/Encoding/UniJIS-UTF16-H/DescendantFonts[4 0 R]>>',
+    '<</Type/Font/Subtype/CIDFontType0/BaseFont/HeiseiMin-W3/CIDSystemInfo<</Registry(Adobe)/Ordering(Japan1)/Supplement 5>>/DW 1000/FontDescriptor 5 0 R>>',
+    '<</Type/FontDescriptor/FontName/HeiseiMin-W3/Flags 6/FontBBox[-123 -257 1001 910]/ItalicAngle 0/Ascent 709/Descent -241/CapHeight 709/StemV 69>>']
+  const kids = []
+  for (let i = 1; i <= count; i++) {
+    const text = [...lines, `これは${i}頁目`].map((line, k) => at(100, 720 - k * 60, line))
+    text.push('100 100 395 2 re f')
+    if (i === outside) text.push(at(5, 825, '端の書込み'))
+    const body = text.join('\n')
+    objects.push(`<</Length ${body.length}>>stream\n${body}\nendstream`)
+    objects.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents ${objects.length} 0 R>>`)
+    kids.push(`${objects.length} 0 R`)
+  }
+  objects[1] = `<</Type/Pages/Count ${count}/Kids[${kids.join(' ')}]>>`
+  let out = '%PDF-1.7\n'
+  const offsets = objects.map((object, i) => { const start = out.length; out += `${i + 1} 0 obj\n${object}\nendobj\n`; return start })
+  const table = out.length
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')}`
+  return Buffer.from(out + `trailer<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${table}\n%%EOF`)
+}
+const readPDF = async (page, options, name = '民法の検査.pdf') => {
+  if (!page.url().includes('/reader/')) await page.goto(page.url() + 'reader/')
+  await page.setInputFiles('#file', { name, mimeType: 'application/pdf', buffer: makePDF(options) })
+  await page.waitForSelector('.page canvas')
+}
+// 見えている頁が、すべて描けているか
+const painted = page => page.waitForFunction(() => Array.from(document.querySelectorAll('.page')).filter(box => {
+  const { top, bottom } = box.getBoundingClientRect()
+  return bottom > 1 && top < innerHeight - 1
+}).every(box => box.querySelector('canvas')?.width > 10))
+const placeOf = page => page.evaluate(() => {
+  const boxes = Array.from(document.querySelectorAll('.page')), i = boxes.findLastIndex(box => box.getBoundingClientRect().top <= 1)
+  const { top, height } = boxes[i].getBoundingClientRect()
+  return i - top / height
+})
+const scrollToPage = (page, n) => page.evaluate(n => {
+  const box = document.querySelectorAll('.page')[Math.floor(n)]
+  scrollTo(0, box.offsetTop + box.offsetHeight * (n % 1))
+}, n)
+const tapPage = page => page.mouse.click(150, 150)
+
+test('PDF：アプリから開き、読んでいる間は頁のほかに何も出さない', async page => {
+  await page.click('#toReader')
+  await page.waitForSelector('#home')
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.equal(await overflow(), 0)
+  await page.setViewportSize({ width: 750, height: 342 })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), '横向きで、最初の画面が一画面に収まっていない')
+  await readPDF(page)
+  await painted(page)
+  assert.equal(await overflow(), 0)
+  assert.equal(await page.locator('.page').count(), 12)
+  assert.equal(await page.locator('#home').isHidden() && await page.locator('#bar').isHidden(), true)
+  const boxes = await page.locator('.page').evaluateAll(list => list.map(x => x.getBoundingClientRect()).map(({ left, right, top, bottom }) => [left, right, top, bottom]))
+  assert.ok(boxes.every(([left, right]) => left === 0 && right === 750), '頁が画面の幅いっぱいになっていない')
+  assert.ok(boxes.every((box, i) => !i || Math.abs(box[2] - boxes[i - 1][3]) < 1), '頁の間が空いている')
+  for (let i = 0; i < 8; i++) {
+    await page.evaluate(() => scrollBy(0, innerHeight * .8))
+    await painted(page)
+  }
+})
+
+test('PDF：余白を切り、余白の外に文字がある頁は全体を出す', async page => {
+  await page.setViewportSize({ width: 750, height: 342 })
+  // 12頁ずつ見て余白を決めるので、見ない頁に書込みを置く
+  await readPDF(page, { count: 36, outside: 4 })
+  await painted(page)
+  const height = () => page.locator('.page').first().evaluate(box => box.offsetHeight)
+  const share = () => page.locator('.page canvas').first().evaluate(canvas => parseFloat(canvas.style.width))
+  const trimmed = await height()
+  assert.ok(await share() > 130, '余白が切れていない')
+  await scrollToPage(page, 3)
+  await page.waitForSelector('.page:nth-child(4).uncut canvas')
+  assert.equal(await page.locator('.page.uncut').count(), 1)
+  await scrollToPage(page, 0)
+  await tapPage(page)
+  await page.click('#trim')
+  await page.waitForFunction(before => document.querySelector('.page').offsetHeight !== before, trimmed)
+  assert.ok(Math.abs(await height() - 750 * 842 / 595) <= 1)
+})
+
+test('PDF：帯は、たたくと出て、スクロールで消える。頁を移れる', async page => {
+  await readPDF(page)
+  await tapPage(page)
+  assert.equal(await page.locator('#number').innerText(), '1 / 12')
+  await page.locator('#seek').fill('9')
+  await painted(page)
+  assert.equal(await page.locator('#number').innerText(), '9 / 12')
+  assert.ok(Math.abs(await placeOf(page) - 8) < .01)
+  assert.equal(await page.locator('#bar').isVisible(), true)
+  await settle(page)
+  await page.evaluate(() => scrollBy(0, 60))
+  await page.waitForSelector('#bar', { state: 'hidden' })
+  await tapPage(page)
+  await tapPage(page)
+  assert.equal(await page.locator('#bar').isHidden(), true)
+})
+
+test('PDF：向きを変えても、開き直しても、読んでいた所にいる', async page => {
+  await readPDF(page)
+  await scrollToPage(page, 5.4)
+  await settle(page)
+  const near = async what => assert.ok(Math.abs(await placeOf(page) - 5.4) < .02, `${what}：${await placeOf(page)}`)
+  await page.setViewportSize({ width: 750, height: 342 })
+  await settle(page)
+  await near('横にした後')
+  await painted(page)
+  await page.setViewportSize({ width: 375, height: 700 })
+  await settle(page)
+  await near('縦に戻した後')
+  await page.reload()
+  assert.match(await page.locator('#last').innerText(), /民法の検査\.pdf」の6頁/)
+  await readPDF(page)
+  await near('開き直した後')
+  await tapPage(page)
+  await page.setInputFiles('#file', { name: '別.pdf', mimeType: 'application/pdf', buffer: makePDF({ count: 3 }) })
+  await page.waitForFunction(() => document.querySelectorAll('.page').length === 3)
+  assert.ok(await placeOf(page) < .01)
+})
+
+test('PDF：頁の条文からカードを開き、読んでいた所へ戻る。「続きから」は変わらない', async page => {
+  await page.evaluate(() => localStorage.setItem('mp-position-v2', '{"id":"n25","offset":0}'))
+  await page.setViewportSize({ width: 750, height: 342 })
+  await readPDF(page)
+  await scrollToPage(page, 2)
+  await settle(page)
+  await tapPage(page)
+  await page.waitForSelector('#extra button')
+  assert.deepEqual(await page.locator('#extra button').allInnerTexts(), ['94条', '96条', '541条'])
+  await page.locator('#extra button').first().click()
+  const app = page.frameLocator('#cards iframe')
+  await app.locator('#n10').waitFor()
+  assert.equal(await app.locator('#q').inputValue(), '94条')
+  assert.ok(await app.locator('article:not([hidden])').count() < 40)
+  assert.equal(await app.locator('#toReader').isHidden() && await app.locator('#resume').isHidden(), true)
+  await app.locator('#n10 .star').click()
+  await app.locator('#n10 .qa>summary').click()
+  await settle(page)
+  await page.click('#cards button')
+  await page.waitForSelector('#cards', { state: 'detached' })
+  assert.ok(Math.abs(await placeOf(page) - 2) < .01)
+  assert.deepEqual(await page.evaluate(() => [localStorage['mp-stars'], localStorage['mp-position-v2']]), ['["n10"]', '{"id":"n25","offset":0}'])
+})
+
+test('PDF：民法の本でなければ、番号だけの条文を民法と読まない', async page => {
+  const lines = ['刑法と憲法の頁です。刑法199条', '235条の窃盗と94条', '民法96条1項、121条の2', '改正前民法541条、同法177条']
+  await page.setViewportSize({ width: 375, height: 1400 })
+  await readPDF(page, { count: 2, lines }, '刑法.pdf')
+  await tapPage(page)
+  await page.waitForSelector('#extra button')
+  assert.deepEqual(await page.locator('#extra button').allInnerTexts(), ['96条', '121条の2'])
+})
+
+test('PDF：読めないファイルでは理由を出し、別のファイルを選べる', async page => {
+  await page.goto(page.url() + 'reader/')
+  await page.setInputFiles('#file', { name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('PDFではない') })
+  await page.waitForSelector('#message', { state: 'visible' })
+  assert.match(await page.locator('#message').innerText(), /PDFとして読めない/)
+  await readPDF(page)
+  await tapPage(page)
+  await page.click('#close')
+  assert.equal(await page.locator('#home').isVisible() && await page.locator('#message').isHidden(), true)
+})
+
+// 本体が要件アプリに頼っていないこと。頼り始めると、別のアプリへ移せなくなる
+test('PDF：要件アプリとのつなぎを外しても、本体だけで動く', async page => {
+  await page.route('**/reader/', async route => {
+    const response = await route.fetch(), body = await response.text()
+    await route.fulfill({ response, body: body.replace(/import \{ linkCards.*\n/, '').replace(/linkCards\((createReader\(.*\))\)/, '$1') })
+  })
+  const asked = []
+  page.on('request', request => asked.push(new URL(request.url()).pathname))
+  await readPDF(page)
+  await painted(page)
+  await tapPage(page)
+  assert.equal(await page.locator('#bar').isVisible(), true)
+  const from = asked.indexOf('/reader/')
+  assert.deepEqual(asked.slice(from).filter(name => !name.startsWith('/reader/') || /cards|card-laws/.test(name)), [])
+})
+
 async function shoot(browser, url, dir) {
   fs.mkdirSync(dir, { recursive: true })
   const page = await browser.newPage({ viewport: { width: 375, height: 740 }, deviceScaleFactor: 2 })
@@ -405,6 +593,18 @@ async function shoot(browser, url, dir) {
     await shot(`0${6 + i}-${id}`)
     await page.click(`#${id} [data-close]`)
   }
+  await page.setViewportSize({ width: 750, height: 342 })
+  await page.goto(url + 'reader/')
+  await shot('09-pdf')
+  await readPDF(page)
+  await painted(page)
+  await shot('10-pdf-read')
+  await tapPage(page)
+  await page.waitForSelector('#extra button')
+  await shot('11-pdf-bar')
+  await page.locator('#extra button').first().click()
+  await page.frameLocator('#cards iframe').locator('#n10').waitFor()
+  await shot('12-pdf-cards')
   await page.close()
   console.log(`画像を ${dir} に保存した`)
 }
@@ -413,7 +613,15 @@ async function main() {
   const mode = process.argv[2]
   const browser = await playwright[mode === 'webkit' ? 'webkit' : 'chromium'].launch()
   // localStorage とダウンロードを実際の公開時と同じ条件で使うため、file:// ではなく http で開く
-  const server = http.createServer((_, res) => { res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(html) })
+  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.wasm': 'application/wasm' }
+  const server = http.createServer((request, res) => {
+    const name = decodeURIComponent(new URL(request.url, 'http://localhost').pathname)
+    if (!name.startsWith('/reader/')) { res.setHeader('content-type', types['.html']); return res.end(html) }
+    const file = path.join(__dirname, name.endsWith('/') ? name + 'index.html' : name)
+    if (!file.startsWith(path.join(__dirname, 'reader')) || !fs.existsSync(file)) { res.statusCode = 404; return res.end() }
+    res.setHeader('content-type', types[path.extname(file)] || 'application/octet-stream')
+    res.end(fs.readFileSync(file))
+  })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   const url = `http://127.0.0.1:${server.address().port}/`
   const failures = []
@@ -421,7 +629,8 @@ async function main() {
     await shoot(browser, url, process.argv[3] || 'shots')
   } else {
     // 項目どうしは独立しているので、いくつか並べて実行する
-    const queue = [320, 375, 430].flatMap(width => tests.map(([name, run]) => ({ width, name, run })))
+    const chosen = tests.filter(([name]) => name.includes(process.argv[3] || ''))
+    const queue = [320, 375, 430].flatMap(width => chosen.map(([name, run]) => ({ width, name, run })))
     const worker = async () => {
       for (let job; (job = queue.shift());) {
         const context = await browser.newContext({ viewport: { width: job.width, height: 740 }, acceptDownloads: true })
@@ -441,7 +650,7 @@ async function main() {
     }
     await Promise.all(Array.from({ length: Math.min(4, os.cpus().length) }, worker))
     console.log(failures.length ? `${failures.join('\n')}\n${failures.length}件の失敗`
-      : `OK: ${tests.length}項目を幅320・375・430で確認（${mode || 'chromium'}）`)
+      : `OK: ${chosen.length}項目を幅320・375・430で確認（${mode || 'chromium'}）`)
   }
   server.close()
   await browser.close()

@@ -15,8 +15,9 @@
 |色、文字の大きさ、余白|`style.css`（色は冒頭の変数）|
 |動き（検索、暗記、☆、続きから、控え）|`app.js`|
 |カードの HTML の組み方、章の名前|`build.py`|
+|PDFを読む画面|`reader/`（本体は `reader.js`、カードとのつなぎは `cards.js`。構成と今後の計画は `reader/README.md`）|
 
-`index.html` は生成物。直接直さず、読みもしない（1.9MB ある）。項目ごとの詳しい基準は `SPEC.md` にある。カードを書く前、データの形を変える前に読む。
+`index.html` と `reader/card-laws.js` は生成物。直接直さない。`index.html` は1.9MB あるので、読みもしない。項目ごとの詳しい基準は `SPEC.md` にある。カードを書く前、データの形を変える前に読む。
 
 ## コマンド
 
@@ -32,20 +33,24 @@ python3 hanrei.py 170              # カードの判例を、裁判所の裁判�
 python3 hanrei.py 昭40・6・18 相続  # 年月日と語で判例を探す
 python3 build.py                   # index.html を作る
 python3 verify.py                  # 教材データと生成物の検査
-node ui-test.cjs                   # 画面の検査（約30秒）
+node ui-test.cjs                   # 画面の検査（約40秒）
+node ui-test.cjs chromium PDF      # 名前に「PDF」を含む項目だけを検査
 node ui-test.cjs shots <フォルダ>  # 各画面の画像を保存
 ```
 
-直したら `build.py` → `verify.py`。`page.html`、`style.css`、`app.js`、`build.py` を触ったら `ui-test.cjs` も実行し、画像を撮って目で見る。`index.html` もソースと一緒にコミットする。
+直したら `build.py` → `verify.py`。`page.html`、`style.css`、`app.js`、`build.py`、`reader/` を触ったら `ui-test.cjs` も実行し、画像を撮って目で見る。`index.html` もソースと一緒にコミットする。
 
 ## 守ること
 
 - **カードの `id` を変えない、使い回さない。** 利用者の☆と「続きから」が id で保存されている。並べ替えるときは配列の順だけを動かす。
-- **`localStorage` のキーと値の形を変えない**（`mp-stars`、`mp-year-年名`、`mp-position-v2`）。変えると、保存済みの☆とメモが読めなくなる。
+- **`localStorage` のキーと値の形を変えない**（`mp-stars`、`mp-year-年名`、`mp-position-v2`、PDFの `pdf-reader-v1`）。変えると、保存済みの☆、メモ、読んだ位置が読めなくなる。
 - **条文を記憶で書かない。** `card.py law` で原文を見る。未収録の条文は `law.py add` で足す。e-Gov につながらなければ、足さずに報告する。
 - **判例の年月日、事案、結論を推測で書かない。** `hanrei.py` で裁判所の裁判要旨を読んでから書く。大審院の判例など、確かめられないものは書かず、何を確かめられなかったかを報告する。
 - **画面の上端に固定する操作部を置かない。** 狭い画面で本文が隠れるため。
-- 外部のライブラリ、フォント、通信を足さない。一つのファイルだけで動く状態を保つ。
+- 外部のライブラリ、フォント、通信を足さない。`index.html` は、一つのファイルだけで動く状態を保つ。例外は `reader/` に同梱した PDF.js だけで、要件カードの画面からは読み込まない。
+- **PDFを読んでいる間は、頁のほかに何も表示しない。** 操作は、画面をたたいたときの帯に置く。
+- **`reader/reader.js` に、要件カードのことを書かない。** 別のアプリへ移せる状態を保つ。カードに関わることは `reader/cards.js` に書く。
+- 利用者のPDFや、その文章を、リポジトリに入れない。
 
 ## 文章の書き方
 

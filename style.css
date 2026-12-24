@@ -34,7 +34,8 @@ em{font-style:normal}
 /* 上部の操作。画面には固定しない */
 header{display:flex;align-items:center;gap:4px;padding:6px 12px;background:var(--green-dark);color:#fff}
 .brand{margin-right:auto;font:bold 16px/1.5 serif}
-header button{padding:0 6px;font-size:13px;color:#e2eeeb}
+header button,header a{padding:0 6px;font-size:13px;color:#e2eeeb}
+header a{display:flex;align-items:center;min-height:var(--tap);font-family:var(--ui);font-weight:600;text-decoration:none}
 nav{display:flex;gap:3px;padding:5px 6px;border-bottom:1px solid var(--line)}
 nav button{flex:1 1 auto;padding:0 3px;white-space:nowrap;color:var(--green-text)}
 nav button.active{background:var(--green);color:#fff}

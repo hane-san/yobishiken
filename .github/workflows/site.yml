@@ -50,19 +50,28 @@ jobs:
           git fetch --depth=1 origin gh-pages
           git worktree add -B gh-pages "$RUNNER_TEMP/site" FETCH_HEAD
           cp index.html "$RUNNER_TEMP/site/"
+          rm -rf "$RUNNER_TEMP/site/reader"
+          cp -r reader "$RUNNER_TEMP/site/"
+          rm "$RUNNER_TEMP/site/reader/README.md"
           cd "$RUNNER_TEMP/site"
-          if git diff --quiet; then echo "変更なし"; exit 0; fi
+          git add -A
+          if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "公開: ${GITHUB_SHA::7}"
+          git commit -m "公開: ${GITHUB_SHA::7}"
           git push origin gh-pages
           # 自動の push では Pages の作り直しが始まらないことがあるので、明示的に頼む
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::Pages の作り直しを頼めなかった"
       - name: 公開されたことを確かめる
         run: |
           url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)
+          same() { curl -fsSL "$url$1?t=$GITHUB_RUN_ID-$i" | cmp -s - "$2"; }
           for i in $(seq 30); do
-            if curl -fsSL "$url?t=$GITHUB_RUN_ID-$i" | cmp -s - index.html; then echo "公開済み: $url"; exit 0; fi
+            if same '' index.html && same reader/ reader/index.html && same reader/reader.js reader/reader.js \
+              && same reader/reader.css reader/reader.css && same reader/cards.js reader/cards.js \
+              && same reader/card-laws.js reader/card-laws.js && same reader/pdfjs/pdf.worker.js reader/pdfjs/pdf.worker.js; then
+              echo "公開済み: $url"; exit 0
+            fi
             sleep 15
           done
           echo "::error::公開サイトがまだ古い。リポジトリの Settings → Pages で、公開元が gh-pages ブランチになっているかを確かめる"

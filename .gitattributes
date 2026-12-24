@@ -1,2 +1,4 @@
 # index.html は build.py が作る。差分は大きくて読めないので表示しない
 index.html linguist-generated=true -diff
+# PDF.js の配布物。直接直さない
+reader/pdfjs/** linguist-vendored=true -diff

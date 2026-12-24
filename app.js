@@ -13,6 +13,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 let favOnly = false   // ☆を付けたカードだけを表示しているか
 let allOpen = false   // 「全て開く」を押した状態か
 let shuffled = false  // 暗記で、カードを順不同で出しているか
+const embedded = parent !== window   // PDFを読む画面（reader/）の上に開かれているか
 const isBlind = () => document.body.classList.contains('blind')
 const visible = () => cards.filter(card => !card.hidden)
 
@@ -516,7 +517,7 @@ const POSITION_KEY = 'mp-position-v2'
 let prior = loadJSON(POSITION_KEY), active = false, saveTimer
 
 function savePlace() {
-  if (!active) return
+  if (!active || embedded) return   // PDFの上で開いたカードでは、「続きから」の位置を変えない
   const line = innerHeight * .46, rect = el => el.getBoundingClientRect()
   const list = visible(), card = list.find(x => rect(x).bottom > line) || list.at(-1)
   if (!card) return
@@ -539,7 +540,7 @@ function savePlace() {
 function showResume() {
   const card = prior?.id && document.getElementById(prior.id)
   const list = $('main'), before = list.offsetTop
-  resume.hidden = !card || isBlind() || favOnly || !findBox.hidden
+  resume.hidden = !card || embedded || isBlind() || favOnly || !findBox.hidden
   if (!card) return
   const place = prior.dialog ? '年度別演習'
     : $('.no', card).textContent.slice(0, 3) + '　' + (prior.blind ? '暗記' : $('.topic', card).textContent)
@@ -590,5 +591,13 @@ for (const name of ['scroll', 'click', 'input']) addEventListener(name, schedule
 yearsPanel.addEventListener('scroll', schedule, { passive: true })
 addEventListener('pagehide', savePlace)
 document.addEventListener('visibilitychange', () => { if (document.hidden) savePlace() })
+
+// ---------- PDFを読む画面とのつなぎ ----------
+
+// 「?q=94条」を付けて開くと、その語で検索した状態から始まる
+const asked = new URLSearchParams(location.search).get('q')
+if (asked) { q.value = asked; findBox.hidden = false }
+// 一つのファイルとして手元で開いたときは、PDFを読む画面がない
+$('#toReader').hidden = embedded || location.protocol === 'file:'
 
 filter()

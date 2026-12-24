@@ -1,4 +1,5 @@
 """教材データと画面のソースから、単体で動く index.html を作る。
+PDFを読む画面（reader/）のために、カードのある条文の一覧 reader/card-laws.js も作る。
 
 使い方: python3 build.py
 Python 3.9 以上の標準ライブラリだけで動く。同じ入力からは、いつも同じ index.html ができる。
@@ -246,6 +247,13 @@ def build():
     return re.sub(r'\{\{(\w+)\}\}', lambda m: parts[m[1]], page)
 
 
+def card_laws(cards):
+    keys = sorted({key for card in cards for key in card['laws']}, key=lambda k: (k.lstrip('0123456789_') != k, k))
+    lines = [' '.join(keys[i:i + 20]) for i in range(0, len(keys), 20)]
+    return '// カードのある条文。build.py が作るので、直接直さない\nexport default `\n' + '\n'.join(lines) + '\n`.trim().split(/\\s+/)\n'
+
+
 if __name__ == '__main__':
     (ROOT / 'index.html').write_text(build(), encoding='utf8')
+    (ROOT / 'reader/card-laws.js').write_text(card_laws(load_cards()), encoding='utf8')
     print(f'index.html を作成: カード{len(load_cards())}件、条文{len(load_laws())}条、年度別{len(load_years())}年分')
