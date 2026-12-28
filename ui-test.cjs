@@ -233,9 +233,15 @@ test('昼と夜の配色で、文字と背景の明暗の差が4.5以上ある',
   })
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-    for (const id of ['', 'toc', 'years', 'guide']) {
+    for (const id of ['', 'toc', 'years', 'guide', 'drill', 'drill:kaiji']) {
       const weak = await page.evaluate(id => {
-        const panel = id && document.getElementById(id)
+        const [name, mode] = id.split(':')
+        const panel = name && document.getElementById(name)
+        if (name === 'drill') {
+          setDrillMode(mode || 'minpo')
+          renderDrill()
+          panel.querySelector('[data-for]:not([hidden]) .blank').click()
+        }
         if (panel) { panel.querySelectorAll('details').forEach(d => d.open = true); panel.showModal() }
         const rgb = color => color.match(/[\d.]+/g).map(Number)
         const light = color => rgb(color).slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
@@ -243,6 +249,8 @@ test('昼と夜の配色で、文字と背景の明暗の差が4.5以上ある',
         const ground = el => { for (; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (rgb(c)[3] !== 0) return c } return 'rgb(255,255,255)' }
         const found = new Set()
         for (const el of (panel || document.body).querySelectorAll(panel ? '*' : 'header *,nav *,.banner,.banner *,h2,h2 *,#n1 *,#n2 *')) {
+          // まだ開いていない空欄は、わざと文字を透明にしている
+          if (el.matches('.blank:not(.open)')) continue
           if (!el.checkVisibility() || !Array.from(el.childNodes).some(n => n.nodeType === 3 && n.data.trim())) continue
           const [a, b] = [light(getComputedStyle(el).color), light(ground(el))].sort((x, y) => y - x)
           const ratio = (a + .05) / (b + .05)
@@ -454,6 +462,87 @@ test('穴埋め：カードへ移り、開いた空欄と位置を保って戻�
   await back.click()
   assert.equal(await page.locator('#drillList .blank.open').count(), 1)
   assert.ok(Math.abs(await page.locator('#drill').evaluate(el => el.scrollTop) - top) <= 60)
+})
+
+// ---------- 条文の穴埋め：海事代理士 ----------
+
+const openKaiji = async page => {
+  await openDrill(page)
+  await page.click('#drill [data-mode=kaiji]')
+}
+const holes = page => page.locator('#kaijiList .blank')
+
+test('海事代理士：切り替えると船舶法の条文が隠れて並び、民法へ戻せる', async page => {
+  await openDrill(page)
+  const minpo = await page.locator('#drillCount').textContent()
+  await page.click('#drill [data-mode=kaiji]')
+  assert.equal(await page.locator('#kaijiSubject').inputValue(), '船舶法')
+  assert.ok(await holes(page).count() > 30)
+  assert.equal(await page.locator('#kaijiList .blank.open').count(), 0)
+  assert.equal(await page.locator('#drillList').isVisible(), false)
+  assert.equal(await page.locator('#drillScope').isVisible(), false)
+  assert.match(await page.locator('#drillCount').textContent(), /条文\d+件、空欄\d+か所/)
+  await page.click('#drill [data-mode=minpo]')
+  assert.equal(await page.locator('#kaijiList').isVisible(), false)
+  assert.equal(await page.locator('#kaijiSubject').isVisible(), false)
+  assert.equal(await page.locator('#drillCount').textContent(), minpo)
+})
+
+test('海事代理士：押すと英語を読んで出題年度を示し、隠し直せる', async page => {
+  await fakeSpeech(page)
+  await openKaiji(page)
+  const first = holes(page).first()
+  await first.click()
+  const spoken = await page.evaluate(() => window.spoken)
+  assert.equal(spoken.length, 1)
+  assert.equal(spoken[0][0], 'en-GB')
+  assert.equal(await page.locator('#kaijiList .gloss').textContent(), spoken[0][1])
+  assert.match(await page.locator('#kaijiList .asked').textContent(), /^[HR]\d+(・[HR]\d+)*$/)
+  await first.press('Enter')
+  assert.equal(await page.evaluate(() => window.spoken.length), 2)
+  assert.equal(await page.locator('#kaijiList .asked').count(), 1)
+  await page.click('#drillHide')
+  assert.equal(await page.locator('#kaijiList .blank.open, #kaijiList .gloss, #kaijiList .asked').count(), 0)
+})
+
+test('海事代理士：全科目で、空欄に英語があり、横にはみ出さない', async page => {
+  await openKaiji(page)
+  let total = 0
+  const subjects = await page.locator('#kaijiSubject option').evaluateAll(list => list.map(x => x.value))
+  assert.equal(subjects.length, 17)
+  for (const subject of subjects) {
+    await page.selectOption('#kaijiSubject', subject)
+    const [count, missing, over] = await page.evaluate(() => {
+      const holes = [...document.querySelectorAll('#kaijiList .blank')], panel = document.getElementById('drill')
+      return [holes.length, holes.filter(x => !x.dataset.en).map(x => x.textContent), panel.scrollWidth - panel.clientWidth]
+    })
+    assert.deepEqual([missing, over], [[], 0], subject)
+    assert.ok(count > 0, subject)
+    total += count
+  }
+  assert.ok(total > 900, String(total))
+})
+
+test('海事代理士：出題年度と回数で絞れる', async page => {
+  await openKaiji(page)
+  await page.selectOption('#kaijiSubject', '船職法')
+  const all = await holes(page).count()
+  await page.selectOption('#kaijiTimes', '3')
+  const often = await holes(page).count()
+  assert.ok(often > 0 && often < all)
+  assert.ok(await holes(page).evaluateAll(list => list.every(x => x.dataset.asked.split('・').length >= 3)))
+  await page.selectOption('#kaijiTimes', '1')
+  await page.selectOption('#kaijiYear', 'R07')
+  const recent = await holes(page).count()
+  assert.ok(recent > 0 && recent < all)
+  assert.ok(await holes(page).evaluateAll(list => list.every(x => x.dataset.asked.split('・').includes('R7'))))
+})
+
+test('海事代理士：「?drill=kaiji」で開くと、この画面から始まる', async page => {
+  await page.goto(page.url() + '?drill=kaiji')
+  assert.equal(await page.locator('#drill').isVisible(), true)
+  assert.equal(await page.locator('#drill [data-mode=kaiji]').getAttribute('aria-pressed'), 'true')
+  assert.ok(await holes(page).count() > 0)
 })
 
 // ---------- PDFを読む画面（reader/） ----------
@@ -686,6 +775,12 @@ async function shoot(browser, url, dir) {
     await shot(`0${6 + i}-${id}`)
     await page.click(`#${id} [data-close]`)
   }
+  await page.goto(url + '?drill=kaiji')
+  await page.locator('#kaijiList .blank').first().click()
+  await shot('13-drill-kaiji')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await shot('13-drill-kaiji-dark')
+  await page.emulateMedia({ colorScheme: 'light' })
   await page.setViewportSize({ width: 750, height: 342 })
   await page.goto(url + 'reader/')
   await shot('09-pdf')

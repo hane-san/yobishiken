@@ -518,9 +518,9 @@ function drillArticle([key, spot]) {
   law.append(uses)
   return law
 }
-function renderDrill() {
+function renderMinpo() {
   const chosen = drillCards(), scope = chosen.map(card => card.id).join()
-  if (scope === drawnScope) return
+  if (scope === drawnScope) return countBlanks(drillList, '☆を付けたカードがありません。カードの右上の☆を押してください。')
   drawnScope = scope
   // 条文ごと、段落ごとに、空欄にする文言を集める
   const spots = new Map()
@@ -539,9 +539,100 @@ function renderDrill() {
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]
   })
   drillList.replaceChildren(...sorted.map(drillArticle))
-  drillCount.textContent = sorted.length
-    ? '条文' + sorted.length + '件、空欄' + all('.blank', drillList).length + 'か所'
-    : '☆を付けたカードがありません。カードの右上の☆を押してください。'
+  countBlanks(drillList, '☆を付けたカードがありません。カードの右上の☆を押してください。')
+}
+function countBlanks(list, none) {
+  drillCount.textContent = list.children.length
+    ? '条文' + list.children.length + '件、空欄' + all('.blank', list).length + 'か所'
+    : none
+}
+function renderDrill() {
+  if (drillMode === 'kaiji') renderKaiji()
+  else renderMinpo()
+}
+
+// ---------- 条文の穴埋め：海事代理士 ----------
+// 過去問で空欄になった語を、条文の同じ位置で空欄にする。データは大きいので、初めて開いたときに読む
+
+const kaijiList = $('#kaijiList'), kaijiSubject = $('#kaijiSubject'), kaijiYear = $('#kaijiYear'), kaijiTimes = $('#kaijiTimes')
+const HEAVY = ['船舶法', '船舶安全法', '船員法', '船職法']   // 筆記の配点が20点の科目（ほかは10点）
+let drillMode = 'minpo', kaiji = null, drawnKaiji = null
+
+function yearName(code) {   // 'H29' → '平成29'、'R01' → '令和1'
+  return (code[0] === 'H' ? '平成' : '令和') + Number(code.slice(1))
+}
+function loadKaiji() {
+  if (kaiji) return
+  kaiji = JSON.parse($('#kaiji').textContent)
+  kaiji.english = JSON.parse($('#kaijiEnglish').textContent)
+  for (const subject of kaiji.subjects) {
+    kaijiSubject.add(new Option(subject.name + (HEAVY.includes(subject.name) ? '（20点）' : ''), subject.name))
+  }
+  const years = new Set(kaiji.subjects.flatMap(s => s.articles.flatMap(a => a.rows.flatMap(r => r[3].flatMap(b => b[2])))))
+  // 新しい年度を上に置く
+  for (const code of [...years].sort((a, b) => a[0] === b[0] ? b.localeCompare(a) : a[0] === 'R' ? -1 : 1)) {
+    kaijiYear.add(new Option(yearName(code), code))
+  }
+}
+function element(tag, name, text) {
+  const made = document.createElement(tag)
+  if (name) made.className = name
+  if (text) made.textContent = text
+  return made
+}
+function kaijiBlank(text, years) {
+  const hole = element('span', 'blank', text)
+  hole.tabIndex = 0
+  hole.setAttribute('role', 'button')
+  hole.setAttribute('aria-label', '空欄')
+  hole.dataset.en = kaiji.english[text] || ''
+  hole.dataset.asked = years.map(code => code[0] + Number(code.slice(1))).join('・')
+  return hole
+}
+function kaijiArticle(subject, article, wanted) {
+  const box = element('div', 'law kaiji')
+  // 科目の法律そのものは科目の略称で、施行規則などはその後ろを足して書く
+  const law = article.law.startsWith(subject.law) ? subject.name + article.law.slice(subject.law.length) : article.law
+  box.append(element('h4', '', law + ' ' + article.label + article.caption))
+  for (const [label, depth, text, blanks] of article.rows) {
+    const line = element('p', depth ? 'item depth' + depth : ''), read = element('span', 'read')
+    read.append(element('b', '', label))
+    let done = 0
+    for (const [from, to, years] of blanks.filter(wanted)) {
+      read.append(text.slice(done, from), kaijiBlank(text.slice(from, to), years))
+      done = to
+    }
+    read.append(text.slice(done))
+    line.append(read)
+    box.append(line)
+  }
+  return box
+}
+function renderKaiji() {
+  loadKaiji()
+  const key = [kaijiSubject.value, kaijiYear.value, kaijiTimes.value].join()
+  if (key !== drawnKaiji) {
+    drawnKaiji = key
+    const subject = kaiji.subjects.find(s => s.name === kaijiSubject.value)
+    const wanted = ([, , years]) => years.length >= Number(kaijiTimes.value) && (!kaijiYear.value || years.includes(kaijiYear.value))
+    const chosen = subject.articles.filter(a => a.rows.some(row => row[3].some(wanted)))
+    kaijiList.replaceChildren(...chosen.map(article => kaijiArticle(subject, article, wanted)))
+  }
+  countBlanks(kaijiList, 'この条件で問われた語はありません。年度か回数を変えてください。')
+}
+function setDrillMode(mode) {
+  drillMode = mode
+  window.speechSynthesis?.cancel()
+  all('[data-mode]', drillPanel).forEach(button => button.setAttribute('aria-pressed', button.dataset.mode === mode))
+  all('[data-for]', drillPanel).forEach(part => { part.hidden = part.dataset.for !== mode })
+}
+all('[data-mode]', drillPanel).forEach(button => button.onclick = () => {
+  setDrillMode(button.dataset.mode)
+  renderDrill()
+  drillPanel.scrollTop = 0
+})
+for (const select of [kaijiSubject, kaijiYear, kaijiTimes]) {
+  select.onchange = () => { renderDrill(); drillPanel.scrollTop = 0 }
 }
 
 function speak(text) {
@@ -554,10 +645,11 @@ function speak(text) {
   synth.speak(utterance)
 }
 function openBlank(hole) {
-  const text = english[hole.textContent]
+  const text = hole.dataset.en ?? english[hole.textContent]
   if (!hole.classList.contains('open')) {
     hole.classList.add('open')
     hole.removeAttribute('aria-label')
+    if (hole.dataset.asked) hole.after(element('span', 'asked', hole.dataset.asked))
     if (text) {
       const gloss = document.createElement('span')
       gloss.className = 'gloss'
@@ -568,20 +660,22 @@ function openBlank(hole) {
   }
   if (text) speak(text)
 }
-drillList.addEventListener('click', event => {
-  const hole = event.target.closest('.blank')
-  if (hole) openBlank(hole)
-})
-drillList.addEventListener('keydown', event => {
-  if (!event.target.matches('.blank') || event.key !== 'Enter' && event.key !== ' ') return
-  event.preventDefault()
-  openBlank(event.target)
-})
+for (const list of [drillList, kaijiList]) {
+  list.addEventListener('click', event => {
+    const hole = event.target.closest('.blank')
+    if (hole) openBlank(hole)
+  })
+  list.addEventListener('keydown', event => {
+    if (!event.target.matches('.blank') || event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    openBlank(event.target)
+  })
+}
 drillScope.onchange = () => { renderDrill(); drillPanel.scrollTop = 0 }
 $('#drillHide').onclick = () => {
   window.speechSynthesis?.cancel()
-  all('.gloss', drillList).forEach(gloss => gloss.remove())
-  all('.blank.open', drillList).forEach(hole => {
+  all('.gloss, .asked', drillPanel).forEach(note => note.remove())
+  all('.blank.open', drillPanel).forEach(hole => {
     hole.classList.remove('open')
     hole.setAttribute('aria-label', '空欄')
   })
@@ -735,3 +829,10 @@ if (asked) { q.value = asked; findBox.hidden = false }
 $('#toReader').hidden = embedded || location.protocol === 'file:'
 
 filter()
+
+// 「?drill=kaiji」「?drill=minpo」を付けて開くと、その試験の穴埋めから始まる
+const askedDrill = new URLSearchParams(location.search).get('drill')
+if (askedDrill === 'kaiji' || askedDrill === 'minpo') {
+  setDrillMode(askedDrill)
+  openDialog(drillPanel)
+}

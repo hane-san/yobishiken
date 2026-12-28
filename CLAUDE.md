@@ -12,13 +12,14 @@
 |収録する条文|`laws.json`（e-Gov の原文。手で書かず、`law.py` で足す）|
 |年度別演習|`years.txt`（1年1行）|
 |条文の穴埋めで読み上げる英語|`english.json`（`marks` の文言ごとに一つ）|
+|海事代理士の穴埋め|`kaiji.json`（`hane-san/kaiji-dairishi` の `tools/export_drill.py` が作る。直接直さない）、`kaiji-english.json`（空欄の文言ごとに一つ）|
 |画面の文言、「使い方」|`page.html`|
 |色、文字の大きさ、余白|`style.css`（色は冒頭の変数）|
 |動き（検索、暗記、☆、続きから、控え）|`app.js`|
 |カードの HTML の組み方、章の名前|`build.py`|
 |PDFを読む画面|`reader/`（本体は `reader.js`、カードとのつなぎは `cards.js`。構成と今後の計画は `reader/README.md`）|
 
-`index.html` と `reader/card-laws.js` は生成物。直接直さない。`index.html` は1.9MB あるので、読みもしない。項目ごとの詳しい基準は `SPEC.md` にある。カードを書く前、データの形を変える前に読む。
+`index.html` と `reader/card-laws.js` は生成物。直接直さない。`index.html` は2.5MB あるので、読みもしない。項目ごとの詳しい基準は `SPEC.md` にある。カードを書く前、データの形を変える前に読む。
 
 ## コマンド
 

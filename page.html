@@ -38,6 +38,8 @@
 <main>{{cards}}</main>
 <template id="lawTexts">{{laws}}</template>
 <script type="application/json" id="english">{{english}}</script>
+<script type="application/json" id="kaiji">{{kaiji}}</script>
+<script type="application/json" id="kaijiEnglish">{{kaijiEnglish}}</script>
 
 <button id="float" data-open="toc" aria-label="目次を開く">目次</button>
 
@@ -49,17 +51,32 @@
 
 <dialog id="drill" aria-label="条文の穴埋め">
   <div class="bar"><b>条文の穴埋め</b><button data-close>閉じる</button></div>
-  <p>空欄は、カードの「根拠になる文言」です。入る言葉を考えてから押すと、文言が表示され、英語が読み上げられます。もう一度押すと、もう一度読みます。</p>
+  <div class="drillModes" role="group" aria-label="試験">
+    <button data-mode="minpo" aria-pressed="true">民法</button>
+    <button data-mode="kaiji" aria-pressed="false">海事代理士</button>
+  </div>
+  <p data-for="minpo">空欄は、カードの「根拠になる文言」です。入る言葉を考えてから押すと、文言が表示され、英語が読み上げられます。もう一度押すと、もう一度読みます。</p>
+  <p data-for="kaiji" hidden>空欄は、海事代理士の筆記試験（平成29年〜令和7年度）で問われた語です。押すと、語と英語と出題年度が表示され、英語が読み上げられます。条文は2026年4月1日の時点です。</p>
   <div class="drillTools">
-    <select id="drillScope" aria-label="穴埋めにする範囲">
+    <select id="drillScope" data-for="minpo" aria-label="穴埋めにする範囲">
       <option value="past">過去問（全年度）</option>
       <option value="fav">☆を付けたカード</option>
       <option value="all">すべてのカード</option>
     </select>
+    <select id="kaijiSubject" data-for="kaiji" aria-label="科目" hidden></select>
     <button id="drillHide">隠し直す</button>
+    <select id="kaijiYear" data-for="kaiji" aria-label="出題年度" hidden>
+      <option value="">全年度</option>
+    </select>
+    <select id="kaijiTimes" data-for="kaiji" aria-label="出題の回数" hidden>
+      <option value="1">1回以上</option>
+      <option value="2">2回以上</option>
+      <option value="3">3回以上</option>
+    </select>
   </div>
   <p id="drillCount" role="status"></p>
-  <div id="drillList"></div>
+  <div id="drillList" data-for="minpo"></div>
+  <div id="kaijiList" data-for="kaiji" hidden></div>
 </dialog>
 
 <dialog id="guide" aria-label="使い方">
@@ -81,6 +98,8 @@
 
   <details>
     <summary>条文の穴埋め</summary>
+    <p>上の「民法」と「海事代理士」で、試験を切り替えます。</p>
+    <h3 class="cap">民法</h3>
     <ul>
       <li>「穴埋め」を押すと、条文が条番号の順に並び、カードの「根拠になる文言」が空欄になります。</li>
       <li>空欄を押すと、文言と英語が表示され、英語（イギリス英語）が読み上げられます。音が出ないときは、端末の音量と消音の設定を確かめてください。声は端末に入っているものを使います。</li>
@@ -88,6 +107,14 @@
       <li>条文の下の番号を押すと、そのカードへ移ります。「穴埋めに戻る」で戻れます。</li>
       <li>開いた空欄は、記録に残りません。ページを開き直すと、すべて隠れた状態になります。</li>
       <li>英語は学習用の訳で、法令の公式の対訳ではありません。</li>
+    </ul>
+    <h3 class="cap">海事代理士</h3>
+    <ul>
+      <li>科目を一つ選ぶと、過去問で空欄になった条文が並びます。出題年度や、問われた回数でも絞れます。回数は、同じ条文の同じ語が問われた年度の数です。</li>
+      <li>条文は2026年4月1日の時点のものです。改正で文言が変わった問題や、条文との対応を確かめられなかった問題は載せていません。</li>
+      <li>同じ行に答えの語が繰り返し出るときは、2字以上の語ならまとめて空欄にします。</li>
+      <li>日本国憲法、民法、国土交通省設置法は、ここには入っていません。</li>
+      <li>アドレスの末尾に「?drill=kaiji」を付けて開くと、この画面から始まります。</li>
     </ul>
   </details>
 
