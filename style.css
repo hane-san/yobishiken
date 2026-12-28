@@ -180,14 +180,11 @@ dialog::backdrop{background:#112e3490}
 .drillModes button{flex:1;border-radius:0;color:var(--green-text)}
 .drillModes button[aria-pressed=true]{background:var(--green);color:#fff}
 .drillTools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#kaijiSubject{flex:1 1 60%}
-#kaijiKind{flex:1 1 100%}
-#kaijiYear,#kaijiTimes{flex:1 1 40%}
 .drillTools select[hidden]{display:none}
-.drillTools select{flex:1;min-width:0;min-height:var(--tap);padding:0 8px;font:600 14px var(--ui);color:inherit;background:var(--card);border:1px solid var(--edge);border-radius:9px}
+.drillTools select,#sea select{flex:1;min-width:0;min-height:var(--tap);padding:0 8px;font:600 14px var(--ui);color:inherit;background:var(--card);border:1px solid var(--edge);border-radius:9px}
 .drillTools button{background:var(--green-soft);color:var(--green-text)}
-#drill>p{margin:10px 0;font-size:14px}
-#drill #drillCount{color:var(--muted);font:500 12px var(--ui)}
+#drill>p,#drill>[data-for]>p{margin:10px 0;font-size:14px}
+#drill #drillCount,#drill #seaCount{margin:10px 0;color:var(--muted);font:500 12px var(--ui)}
 #drill .law{margin-bottom:18px;font-size:15px;line-height:2.15}
 #drill .law .read b{line-height:32px}
 #drill .kaiji p{padding-left:40px}
@@ -201,6 +198,159 @@ dialog::backdrop{background:#112e3490}
 .blank:focus-visible{outline:2px solid var(--green-text);outline-offset:1px}
 .gloss{margin:0 4px;font-size:13px;line-height:1.6;color:var(--green-text)}
 .uses{display:flex;flex-wrap:wrap;gap:4px 14px;font:500 12px/2 var(--ui)}
+
+/* 条文の穴埋め：海事代理士。この画面だけ、海の配色にする */
+#drill.sea{
+  --card:#eef5f8; --paper:#fff; --ink:#12283c; --muted:#4c6678; --sub:#376079; --chip:#e1ecf1;
+  --line:#c9dde6; --edge:#7ea7bb; --green:#0f5878; --green-text:#0c5270; --green-soft:#dcebf2; --mark:#ffe29a; --star:#a26200;
+  --grid:#0f58780f; --sky1:#bfe3ee; --sky2:#fdf0d8; --sea1:#1b7596; --sea2:#0c4666; --land:#7fa9a4; --navy:#0b3350; --coral:#b5452e;
+  height:96dvh;max-height:96dvh;
+  background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/44px 44px,var(--card);
+  background-attachment:local;
+}
+@media(prefers-color-scheme:dark){#drill.sea{
+  --card:#0a1623; --paper:#11222f; --ink:#e2eef4; --muted:#97b2c2; --sub:#a5c4d4; --chip:#1b3243;
+  --line:#21394b; --edge:#477189; --green:#1d6c8e; --green-text:#8ed2ec; --green-soft:#16303f; --mark:#5b4911; --star:#f2bd5c;
+  --grid:#8ed2ec0d; --sky1:#061325; --sky2:#123450; --sea1:#10415c; --sea2:#061c2d; --land:#0d2533; --navy:#06283f; --coral:#f0937c;
+}}
+#drill.sea .bar{margin:0 -18px;padding:5px 18px;border:0;background:var(--navy);color:#fff}
+#drill.sea .bar button{color:#dcf0f8}
+.voyage{position:absolute;left:18px;right:44px;bottom:0;height:3px;background:#ffffff26;pointer-events:none}
+.voyage i{position:absolute;inset:0 auto 0 0;width:calc(var(--sailed,0)*100%);background:#ffd36b}
+.voyage svg{position:absolute;bottom:0;left:calc(var(--sailed,0)*100%);width:24px;height:16px;fill:#ffd36b}
+#drill.sea .drillModes{border-color:var(--edge);background:var(--paper)}
+.symbols{position:absolute}
+.ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* 海図の絵。幅が変わっても切れないように、灯台は左、船は右に寄せて置く */
+.hero{position:relative;height:164px;margin:10px 0;border-radius:16px;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2))}
+.hero svg{position:absolute;overflow:visible}
+.hero .lighthouse{left:0;bottom:0;width:100px;height:150px}
+.hero .boat{right:8px;bottom:17px;width:118px;height:63px}
+.hero .waves{left:0;bottom:0;width:100%;height:36px;overflow:hidden}
+.hero .sky{top:58px;right:16px;width:34px;height:34px}
+.hero .gulls{left:42%;top:72px;width:80px;height:40px}
+.sun{fill:#ffc44f}
+.moon,.beam{display:none}
+.gulls path{fill:none;stroke:var(--navy);stroke-width:2;stroke-linecap:round;opacity:.55}
+.lighthouse .rock{fill:#3d5a66}
+.lighthouse .tower{fill:#fbfaf5}
+.lighthouse .stripe,.lighthouse .roof{fill:#c4503a}
+.lighthouse .lamp{fill:#ffd36b;stroke:#3d5a66;stroke-width:2}
+.boat .hull{fill:var(--navy)}
+.boat .deck{fill:#fbfaf5}
+.boat .funnel{fill:#c4503a}
+.boat .mast{fill:none;stroke:var(--navy);stroke-width:2}
+.waves .back{fill:var(--sea1)}
+.waves .front{fill:var(--sea2)}
+@media(prefers-reduced-motion:no-preference){
+  .hero .boat{animation:bob 4s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(3px)}}
+}
+@media(prefers-color-scheme:dark){
+  .hero{background:radial-gradient(#f6e8b8 1.2px,transparent 1.8px) 0 0/73px 41px,radial-gradient(#f6e8b899 1px,transparent 1.6px) 29px 17px/97px 53px,linear-gradient(var(--sky1),var(--sky2))}
+  .sun{display:none}
+  .moon,.beam{display:inline}
+  .moon{fill:#f6e8b8}
+  .beam{fill:#ffd36b;opacity:.16}
+  .gulls path{stroke:#cfe6f0}
+  .lighthouse .rock{fill:#1d3947}
+  .lighthouse .tower,.boat .deck{fill:#c9d9e0}
+  .boat .hull{fill:#020f1a}
+  .boat .mast{stroke:#c9d9e0}
+}
+.heroText{position:absolute;top:12px;left:104px;right:10px;color:var(--navy);text-shadow:0 0 8px var(--sky1),0 0 4px var(--sky1)}
+.heroText h3{margin:0;font:700 20px/1.4 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.04em}
+.heroText p{margin:2px 0 0;font:600 12px/1.6 var(--ui)}
+@media(max-width:365px){.heroText{left:92px}.heroText h3{font-size:18px}}
+@media(prefers-color-scheme:dark){.heroText{color:#eaf6fb}}
+
+/* 科目の一覧 */
+.resumeSea{display:block;width:100%;margin:0 0 4px;background:var(--green);color:#fff;text-align:left;padding:0 14px}
+.waters h4{display:flex;align-items:center;gap:8px;margin:18px 2px 8px;font:700 14px var(--ui);color:var(--sub)}
+.waters h4:after{content:"";flex:1;border-top:2px dashed var(--line)}
+.ports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.port{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 11px 9px;border:1px solid var(--line);border-top:4px solid var(--flag);border-radius:12px;background:var(--paper);text-align:left;box-shadow:0 1px 3px #0b33501a}
+.waters.ship{--flag:#2b6cb0}
+.waters.crew{--flag:#d0604a}
+.waters.trade{--flag:#c4933a}
+.waters.watch{--flag:#2a9d96}
+.waters.base{--flag:#7a86a8}
+.portName{font-size:16px;font-weight:700;line-height:1.4}
+.badges{display:flex;flex-wrap:wrap;gap:4px}
+.pts,.oral{padding:1px 7px;border:1px solid var(--line);border-radius:9px;font:600 11px/1.6 var(--ui);color:var(--muted);white-space:nowrap}
+.pts.heavy{border-color:var(--coral);color:var(--coral)}
+.oral{background:var(--chip)}
+.portCount{display:flex;justify-content:space-between;width:100%;font:500 12px var(--ui);color:var(--muted)}
+.portStar{color:var(--star)}
+
+/* 折りたたみ（読み方、文語、索引） */
+.howto{margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.howto>summary{min-height:var(--tap);padding:10px 12px;font:600 14px var(--ui);color:var(--green-text)}
+.howto>summary:before{content:"＋ "}
+.howto[open]>summary:before{content:"− "}
+.howto ul{margin:0 0 10px;padding:0 14px 0 30px;font-size:14px}
+.howto li{margin:6px 0}
+.howto dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 12px;margin:0;padding:0 12px 12px;font-size:14px;line-height:1.6}
+.howto dt{font-weight:700}
+.howto dd{margin:0}
+.sample{border-bottom:2px solid var(--edge);border-radius:4px;background:var(--chip)}
+.sample.other{border-bottom-style:dashed}
+
+/* 科目 */
+#drill.sea:has(#seaSubject:not([hidden])) .drillModes{display:none}
+.seaNav{display:flex;gap:8px;margin:10px 0 8px}
+.seaNav button{flex:none;padding:0 14px;background:var(--green);color:#fff}
+#sea .seaNav select{font:700 19px "Hiragino Mincho ProN","Yu Mincho",serif;background:var(--paper)}
+.seaHead{display:flex;gap:8px;align-items:baseline;padding:0 2px}
+.seaHead .badges{flex:none;flex-direction:column;align-items:flex-start;margin:0}
+.seaHead #seaAbout{margin:0;font-size:13px;line-height:1.65;color:var(--muted)}
+.seaTools{display:flex;flex-direction:column;gap:6px;margin:10px 0 0}
+.seaTools .row{display:flex;gap:6px}
+.chips{display:flex;padding:3px;gap:3px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.chips button{flex:1 1 auto;padding:0 4px;white-space:nowrap;color:var(--green-text)}
+.chips button[aria-pressed=true]{background:var(--green);color:#fff}
+.chips button:disabled{opacity:.35;cursor:default}
+.seaTools .row button,.countRow button{border:1px solid var(--edge);background:var(--paper);color:var(--green-text);white-space:nowrap}
+.seaTools .row button{flex:none;padding:0 12px}
+.seaTools .row button[aria-pressed=true]{border-color:var(--green);background:var(--green);color:#fff}
+.folds{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.folds>.howto{flex:1 1 0;min-width:0;margin:0}
+.folds>.howto[open]{flex-basis:100%}
+.countRow{display:flex;gap:6px;align-items:center;margin:6px 0 8px}
+#drill .countRow p{flex:1;margin:0;word-break:keep-all}
+.countRow button{padding:0 9px;font-size:12px}
+#seaSound:after{content:"：切"}
+#seaSound[aria-pressed=true]:after{content:"：入"}
+#seaIndex div{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 12px}
+#seaIndex b{width:100%;font:600 12px var(--ui);color:var(--muted)}
+#seaIndex button{min-width:var(--tap);border:1px solid var(--line);color:var(--green-text)}
+#seaIndex button.marked{border-color:var(--star);color:var(--star)}
+
+/* 条の札 */
+#drill.sea .law.kaiji{margin:0 0 12px;padding:0 12px 8px;border:1px solid var(--line);border-radius:14px;background:var(--paper);box-shadow:0 1px 3px #0b33501a;scroll-margin-top:56px}
+#drill.sea .law.kaiji.done{border-color:var(--star)}
+.artHead{display:flex;align-items:flex-start;gap:4px;margin:0 -12px 8px;padding:0 4px 0 12px;border-bottom:1px solid var(--line);border-radius:13px 13px 0 0;background:var(--chip)}
+#drill.sea .artHead h4{flex:1;margin:0;padding:10px 0;background:none;line-height:1.55}
+.seaStar{flex:none;width:var(--tap);padding:0;font-size:22px;color:var(--muted)}
+.seaStar[aria-pressed=true]{color:var(--star)}
+.artTools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;border-top:1px dashed var(--line)}
+.artCount{font:500 12px var(--ui);color:var(--muted)}
+.openHere{padding:0 4px;color:var(--green-text)}
+.plain{border-top:1px dashed var(--line);font-size:14px;line-height:1.75}
+.plain>summary{min-height:var(--tap);padding:11px 0;font:600 13px var(--ui);color:var(--green-text)}
+.plain>summary:before{content:"＋ "}
+.plain[open]>summary:before{content:"− "}
+.plain ul{margin:0 0 6px;padding:0;list-style:none}
+.plain li{position:relative;margin:6px 0;padding-left:40px}
+.plain li.depth1{margin-left:13px}
+.plain li.depth2{margin-left:26px}
+.plain li.depth3{margin-left:39px}
+.plain li b{position:absolute;left:0;font:600 12px/24px var(--ui);color:var(--sub)}
+.seaFoot{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.seaFoot p{width:100%;margin:0;text-align:center;font:600 13px var(--ui);color:var(--sub)}
+.seaFoot button{flex:1 1 100%;background:var(--green-soft);color:var(--green-text)}
+.seaFoot #seaNext{background:var(--green);color:#fff}
 
 /* 幅の狭い画面 */
 nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}

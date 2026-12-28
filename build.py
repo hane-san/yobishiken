@@ -59,6 +59,11 @@ def load_kaiji_english():
     return json.loads(read('kaiji-english.json'))
 
 
+def load_kaiji_plain():
+    """海事代理士の文語の行を、現代の日本語に言い換えた文。キーは条文の行（原文のまま）。"""
+    return json.loads(read('kaiji-plain.json'))
+
+
 def script_json(value):
     """<script> の中に置く JSON。"""
     return json.dumps(value, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
@@ -266,6 +271,7 @@ def build():
         'english': english_json(cards),
         'kaiji': script_json(load_kaiji()),
         'kaijiEnglish': script_json(load_kaiji_english()),
+        'kaijiPlain': script_json(load_kaiji_plain()),
         'toc': contents(cards),
         'years': year_list(years, titles),
         'yearRange': f'{years[0]["year"]}〜{years[-1]["year"]}年',

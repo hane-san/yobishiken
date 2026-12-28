@@ -155,12 +155,15 @@ def check_kaiji():
     """海事代理士の条文穴埋め（kaiji.json と kaiji-english.json）。条文の中身は kaiji-dairishi 側で確かめる。"""
     data, english = build.load_kaiji(), build.load_kaiji_english()
     words, total = set(), 0
+    plain, old = build.load_kaiji_plain(), set()
     for subject in data['subjects']:
         check(subject['articles'], 'kaiji.json', f'条文がない科目: {subject["name"]}')
         for article in subject['articles']:
             where = f'kaiji.json {article["law"]} {article["label"]}'
             found = 0
             for label, depth, text, blanks in article['rows']:
+                if re.search('[ァ-ヶ]', text) and article['law'] in ('船舶法', '船舶法施行細則', '船舶安全法'):
+                    old.add(text)
                 done = 0
                 for start, end, *asked in blanks:          # asked は 穴埋め・○×・口述 の年度の一覧
                     check(done <= start < end <= len(text), where, f'空欄の位置がおかしい: {start}-{end}')
@@ -175,6 +178,12 @@ def check_kaiji():
         check(False, 'kaiji-english.json', f'空欄の英語がない: {word}')
     for word in sorted(set(english) - words):
         check(False, 'kaiji-english.json', f'どの空欄にもない文言: {word}')
+    for text in sorted(old - set(plain)):
+        check(False, 'kaiji-plain.json', f'文語の行の現代語がない: {text[:40]}')
+    for text in sorted(set(plain) - old):
+        check(False, 'kaiji-plain.json', f'どの条文にもない行: {text[:40]}')
+    for text, modern in plain.items():
+        check(modern.strip(), 'kaiji-plain.json', f'現代語が空: {text[:40]}')
     for word, text in english.items():
         check(text.strip() and text.isascii(), 'kaiji-english.json', f'英語は空にせず、半角の文字で書く: {word}')
     return total

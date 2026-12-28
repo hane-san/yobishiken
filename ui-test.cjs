@@ -233,14 +233,16 @@ test('昼と夜の配色で、文字と背景の明暗の差が4.5以上ある',
   })
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-    for (const id of ['', 'toc', 'years', 'guide', 'drill', 'drill:kaiji']) {
+    for (const id of ['', 'toc', 'years', 'guide', 'drill', 'drill:sea', 'drill:subject']) {
       const weak = await page.evaluate(id => {
         const [name, mode] = id.split(':')
         const panel = name && document.getElementById(name)
         if (name === 'drill') {
-          setDrillMode(mode || 'minpo')
+          setDrillMode(mode ? 'kaiji' : 'minpo')
           renderDrill()
-          panel.querySelector('[data-for]:not([hidden]) .blank').click()
+          if (mode === 'sea') showHome()
+          if (mode === 'subject') openSubject('船舶法')
+          panel.querySelector('[data-for]:not([hidden]) .blank')?.click()
         }
         if (panel) { panel.querySelectorAll('details').forEach(d => d.open = true); panel.showModal() }
         const rgb = color => color.match(/[\d.]+/g).map(Number)
@@ -470,18 +472,34 @@ const openKaiji = async page => {
   await openDrill(page)
   await page.click('#drill [data-mode=kaiji]')
 }
+const openSubject = async (page, name = '船舶法') => {
+  await openKaiji(page)
+  await page.click(`#sea .port[data-subject="${name}"]`)
+}
 const holes = page => page.locator('#kaijiList .blank')
+const words = page => holes(page).allTextContents()
+const sideways = page => page.locator('#drill').evaluate(el => el.scrollWidth - el.clientWidth)
 
-test('海事代理士：切り替えると船舶法の条文が隠れて並び、民法へ戻せる', async page => {
+test('海事代理士：海図に20科目が並び、科目を選ぶと条文が隠れて並び、民法へ戻せる', async page => {
   await openDrill(page)
   const minpo = await page.locator('#drillCount').textContent()
   await page.click('#drill [data-mode=kaiji]')
+  assert.equal(await page.locator('#sea .port').count(), 20)
+  assert.equal(await page.locator('#seaTotal').textContent(), '1,782')
+  assert.equal(await page.locator('#seaSubject').isVisible(), false)
+  assert.equal(await page.locator('#seaResume').isVisible(), false)
+  assert.equal(await sideways(page), 0)
+  await page.click('#sea .port[data-subject="船舶法"]')
   assert.equal(await page.locator('#kaijiSubject').inputValue(), '船舶法')
   assert.ok(await holes(page).count() > 30)
   assert.equal(await page.locator('#kaijiList .blank.open').count(), 0)
   assert.equal(await page.locator('#drillList').isVisible(), false)
   assert.equal(await page.locator('#drillScope').isVisible(), false)
-  assert.match(await page.locator('#drillCount').textContent(), /条文\d+件、空欄\d+か所/)
+  assert.match(await page.locator('#seaCount').textContent(), /条文\d+件、空欄\d+か所/)
+  // 科目の画面では、試験の切り替えは海図に戻ってから
+  assert.equal(await page.locator('#drill [data-mode=minpo]').isVisible(), false)
+  await page.click('#seaBack')
+  assert.equal(await page.locator('#seaHome').isVisible(), true)
   await page.click('#drill [data-mode=minpo]')
   assert.equal(await page.locator('#kaijiList').isVisible(), false)
   assert.equal(await page.locator('#kaijiSubject').isVisible(), false)
@@ -490,7 +508,7 @@ test('海事代理士：切り替えると船舶法の条文が隠れて並び�
 
 test('海事代理士：押すと英語を読んで出題年度を示し、隠し直せる', async page => {
   await fakeSpeech(page)
-  await openKaiji(page)
+  await openSubject(page)
   const first = holes(page).first()
   await first.click()
   const spoken = await page.evaluate(() => window.spoken)
@@ -501,32 +519,57 @@ test('海事代理士：押すと英語を読んで出題年度を示し、隠�
   await first.press('Enter')
   assert.equal(await page.evaluate(() => window.spoken.length), 2)
   assert.equal(await page.locator('#kaijiList .asked').count(), 1)
-  await page.click('#drillHide')
+  assert.match(await page.locator('#seaDone').textContent(), /のうち、1か所を開きました/)
+  await page.click('#seaHide')
   assert.equal(await page.locator('#kaijiList .blank.open, #kaijiList .gloss, #kaijiList .asked').count(), 0)
+  assert.match(await page.locator('#seaDone').textContent(), /のうち、0か所を開きました/)
+})
+
+test('海事代理士：読み上げを切ると読まず、条をまとめて開ける', async page => {
+  await fakeSpeech(page)
+  await openSubject(page)
+  await page.click('#seaSound')
+  await holes(page).first().click()
+  assert.equal(await page.evaluate(() => window.spoken.length), 0)
+  assert.equal(await page.locator('#kaijiList .gloss').count(), 1)
+  const article = page.locator('#kaijiList .kaiji').nth(1), mine = article.locator('.blank')
+  await article.locator('.openHere').click()
+  assert.equal(await article.locator('.blank.open').count(), await mine.count())
+  assert.equal(await article.locator('.gloss').count(), 0)
+  assert.equal(await article.locator('.openHere').textContent(), 'この条を隠す')
+  await mine.first().click()
+  assert.equal(await article.locator('.gloss').count(), 1)
+  await article.locator('.openHere').click()
+  assert.equal(await article.locator('.blank.open, .gloss, .asked').count(), 0)
+  await page.reload()
+  await openSubject(page)
+  assert.equal(await page.locator('#seaSound').getAttribute('aria-pressed'), 'false')
 })
 
 test('海事代理士：全科目で、空欄に英語があり、横にはみ出さない', async page => {
-  await openKaiji(page)
+  await openSubject(page)
   let total = 0
   const subjects = await page.locator('#kaijiSubject option').evaluateAll(list => list.map(x => x.value))
   assert.equal(subjects.length, 20)
   assert.ok(['憲法', '民法', '設置法'].every(x => subjects.includes(x)))
   for (const subject of subjects) {
     await page.selectOption('#kaijiSubject', subject)
+    assert.equal(await page.locator('#kaijiSubject').inputValue(), subject)
+    assert.ok((await page.locator('#seaAbout').textContent()).length > 5, subject)
     const [count, missing, over] = await page.evaluate(() => {
       const holes = [...document.querySelectorAll('#kaijiList .blank')], panel = document.getElementById('drill')
+      document.querySelectorAll('#sea .plain, #seaIndex').forEach(x => x.open = true)
       return [holes.length, holes.filter(x => !x.dataset.en).map(x => x.textContent), panel.scrollWidth - panel.clientWidth]
     })
     assert.deepEqual([missing, over], [[], 0], subject)
     assert.ok(count > 0, subject)
     total += count
   }
-  assert.ok(total > 1600, String(total))
+  assert.equal(total, 1782)
 })
 
 test('海事代理士：出題年度と回数で絞れる', async page => {
-  await openKaiji(page)
-  await page.selectOption('#kaijiSubject', '船職法')
+  await openSubject(page, '船職法')
   const all = await holes(page).count()
   await page.selectOption('#kaijiTimes', '3')
   const often = await holes(page).count()
@@ -540,28 +583,115 @@ test('海事代理士：出題年度と回数で絞れる', async page => {
 })
 
 test('海事代理士：問われ方で絞れて、穴埋めで出ていない語は点線の下線', async page => {
-  await openKaiji(page)
+  await openSubject(page)
   const all = await holes(page).count()
-  await page.selectOption('#kaijiKind', 'f')
+  await page.click('#sea [data-kind=f]')
   const filled = await holes(page).count()
   assert.ok(filled > 0 && filled < all)
   assert.equal(await page.locator('#kaijiList .blank.other').count(), 0)
-  await page.selectOption('#kaijiKind', 'o')
+  await page.click('#sea [data-kind=o]')
   assert.ok(await holes(page).count() > 0)
   assert.ok(await holes(page).evaluateAll(list => list.every(x => x.dataset.asked.includes('口述'))))
-  await page.selectOption('#kaijiKind', 'x')
+  await page.click('#sea [data-kind=x]')
   assert.ok(await holes(page).evaluateAll(list => list.every(x => x.dataset.asked.includes('○×'))))
   const only = page.locator('#kaijiList .blank.other').first()
   assert.equal(await only.evaluate(x => getComputedStyle(x).borderBottomStyle), 'dashed')
   await only.click()
   assert.doesNotMatch(await page.locator('#kaijiList .asked').textContent(), /^[HR]/)
+  // 口述のない科目では「口述」を選べず、選んでいたときは「すべて」に戻る
+  await page.click('#sea [data-kind=o]')
+  await page.selectOption('#kaijiSubject', '港則法')
+  assert.equal(await page.locator('#sea [data-kind=o]').isDisabled(), true)
+  assert.equal(await page.locator('#sea [data-kind=""]').getAttribute('aria-pressed'), 'true')
+  assert.ok(await holes(page).count() > 0)
 })
 
-test('海事代理士：「?drill=kaiji」で開くと、この画面から始まる', async page => {
+test('海事代理士：数字と、役所・機関の語に絞れる', async page => {
+  await openSubject(page, '船員法')
+  const all = await holes(page).count()
+  await page.click('#sea [data-type=n]')
+  const numbers = await words(page)
+  assert.ok(numbers.length > 0 && numbers.length < all)
+  assert.ok(numbers.every(x => /[0-9０-９一二三四五六七八九十百千万]|半数/.test(x)), numbers.join(' '))
+  await page.click('#sea [data-type=g]')
+  const offices = await words(page)
+  assert.ok(offices.length > 0 && offices.every(x => /大臣|官庁|局|長|所|監督|機構|協会|委員|領事|警察|海上保安/.test(x)), offices.join(' '))
+  await page.click('#sea [data-type=""]')
+  assert.equal(await holes(page).count(), all)
+})
+
+test('海事代理士：☆の条だけを並べられ、次に開いても残る', async page => {
+  await openSubject(page)
+  const title = await page.locator('#kaijiList h4').nth(2).textContent()
+  await page.locator('#kaijiList .seaStar').nth(2).click()
+  assert.equal(await page.locator('#kaijiList .seaStar').nth(2).getAttribute('aria-pressed'), 'true')
+  await page.click('#seaStars')
+  assert.deepEqual(await page.locator('#kaijiList h4').allTextContents(), [title])
+  await page.reload()
+  await openKaiji(page)
+  assert.equal(await page.locator('#sea .port[data-subject="船舶法"] .portStar').textContent(), '★1')
+  await page.click('#seaResume')
+  assert.equal(await page.locator('#kaijiSubject').inputValue(), '船舶法')
+  await page.click('#seaStars')
+  assert.deepEqual(await page.locator('#kaijiList h4').allTextContents(), [title])
+  await page.selectOption('#kaijiSubject', '商法')
+  assert.match(await page.locator('#seaCount').textContent(), /☆の条はありません/)
+})
+
+test('海事代理士：文語の条文には現代語があり、条の索引から移れる', async page => {
+  await openSubject(page)
+  assert.equal(await page.locator('#seaWords').isVisible(), true)
+  const plain = page.locator('#kaijiList .plain').first()
+  assert.equal(await plain.locator('li').first().isVisible(), false)
+  await plain.locator('summary').click()
+  assert.match(await plain.textContent(), /次の船舶を日本船舶とする/)
+  await page.click('#seaIndex>summary')
+  const jumps = page.locator('#seaIndex button')
+  assert.equal(await jumps.count(), await page.locator('#kaijiList .kaiji').count())
+  await jumps.nth(20).click()
+  const gap = await page.evaluate(() => document.querySelectorAll('#kaijiList .kaiji')[20].getBoundingClientRect().top - document.querySelector('#drill').getBoundingClientRect().top)
+  assert.ok(gap >= 40 && gap <= 70, String(gap))
+  await page.selectOption('#kaijiSubject', '海上運送法')
+  assert.equal(await page.locator('#seaWords').isVisible(), false)
+  assert.equal(await page.locator('#kaijiList .plain').count(), 0)
+})
+
+test('海事代理士：☆は控えに入り、別の端末で読み込める', async (page, context, browser) => {
+  await openSubject(page)
+  await page.locator('#kaijiList .seaStar').first().click()
+  await page.click('#drill [data-close]')
+  await page.click('header [data-open=guide]')
+  await page.click('#backup>summary')
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export')])
+  assert.match(await page.locator('#backupStatus').textContent(), /海事代理士の☆1件も入っています/)
+  const file = { name: 'kiroku.json', mimeType: 'application/json', buffer: fs.readFileSync(await download.path()) }
+  const other = await browser.newContext({ viewport: page.viewportSize() })
+  const second = await other.newPage()
+  await second.goto(page.url())
+  await second.click('header [data-open=guide]')
+  await second.setInputFiles('#importFile', file)
+  await second.waitForFunction(() => /海事代理士の☆1件を加えました/.test(document.querySelector('#backupStatus').textContent))
+  assert.equal((await second.evaluate(() => JSON.parse(localStorage.getItem('mp-kaiji-stars')))).length, 1)
+  await other.close()
+})
+
+test('海事代理士：押す場所は、指で押せる大きさがある', async page => {
+  const small = () => page.evaluate(() => [...document.querySelectorAll('#drill button, #drill summary, #drill select')]
+    .filter(b => b.checkVisibility() && !b.matches('.ref'))
+    .map(b => [b.textContent.slice(0, 12), b.offsetWidth, b.offsetHeight]).filter(([, w, h]) => h < 44 || w < 36))
+  await openKaiji(page)
+  assert.deepEqual(await small(), [])
+  await page.click('#sea .port[data-subject="船舶法"]')
+  await page.click('#seaIndex>summary')
+  assert.deepEqual(await small(), [])
+})
+
+test('海事代理士：「?drill=kaiji」で開くと、海図から始まる', async page => {
   await page.goto(page.url() + '?drill=kaiji')
   assert.equal(await page.locator('#drill').isVisible(), true)
   assert.equal(await page.locator('#drill [data-mode=kaiji]').getAttribute('aria-pressed'), 'true')
-  assert.ok(await holes(page).count() > 0)
+  assert.equal(await page.locator('#sea .port').count(), 20)
+  assert.equal(await page.locator('#seaHome').isVisible(), true)
 })
 
 // ---------- PDFを読む画面（reader/） ----------
@@ -795,11 +925,32 @@ async function shoot(browser, url, dir) {
     await page.click(`#${id} [data-close]`)
   }
   await page.goto(url + '?drill=kaiji')
-  await page.locator('#kaijiList .blank').first().click()
-  await shot('13-drill-kaiji')
-  await page.emulateMedia({ colorScheme: 'dark' })
-  await shot('13-drill-kaiji-dark')
-  await page.emulateMedia({ colorScheme: 'light' })
+  const both = async name => {
+    await shot(name)
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await shot(name + '-dark')
+    await page.emulateMedia({ colorScheme: 'light' })
+  }
+  await both('13-sea')
+  await page.locator('#drill').evaluate(el => el.scrollTop = el.scrollHeight)
+  await shot('13-sea-bottom')
+  await page.click('#sea .port[data-subject="船舶法"]')
+  await both('14-subject')
+  const article = page.locator('#kaijiList .kaiji').first()
+  await article.locator('.seaStar').click()
+  await article.locator('.blank').first().click()
+  await article.locator('.plain>summary').click()
+  await article.evaluate(el => el.scrollIntoView())
+  await both('15-article')
+  await page.locator('#seaIndex').evaluate(el => { el.open = true; el.scrollIntoView() })
+  await shot('16-index')
+  await page.locator('#drill').evaluate(el => el.scrollTop = el.scrollHeight)
+  await shot('17-subject-bottom')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.click('#seaTop')
+  await shot('18-sea-320')
+  await page.click('#seaResume')
+  await shot('18-subject-320')
   await page.setViewportSize({ width: 750, height: 342 })
   await page.goto(url + 'reader/')
   await shot('09-pdf')
