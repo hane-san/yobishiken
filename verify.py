@@ -140,6 +140,17 @@ def check_page(page, cards):
     check('{{' not in page, 'index.html', '差込み位置が残っている')
 
 
+def check_english(cards):
+    english = build.load_english()
+    phrases = {p for card in cards for p in card.get('marks', [])}
+    for phrase in sorted(phrases - set(english)):
+        check(False, 'english.json', f'marks の英語がない: {phrase}')
+    for phrase in sorted(set(english) - phrases):
+        check(False, 'english.json', f'どのカードの marks にもない文言: {phrase}')
+    for phrase, text in english.items():
+        check(text.strip() and text.isascii(), 'english.json', f'英語は空にせず、半角の文字で書く: {phrase}')
+
+
 def main():
     cards, laws, years = build.load_cards(), build.load_laws(), build.load_years()
     ids = {c.get('id') for c in cards}
@@ -148,6 +159,7 @@ def main():
         check_card(card, laws, ids)
     check_order(cards)
     check_years(years, ids)
+    check_english(cards)
     try:
         fresh = build.build()
     except (ValueError, KeyError, AttributeError) as error:

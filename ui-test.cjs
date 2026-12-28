@@ -378,6 +378,84 @@ test('押す場所は、指で押せる大きさがある', async page => {
   assert.deepEqual(small, [])
 })
 
+// ---------- 条文の穴埋め ----------
+
+// 読み上げは鳴らさず、何を読もうとしたかだけを記録する
+const fakeSpeech = page => page.evaluate(() => {
+  window.spoken = []
+  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { cancel() {}, speak: u => window.spoken.push([u.lang, u.text]) } })
+  window.SpeechSynthesisUtterance = function (text) { this.text = text }
+})
+const openDrill = page => page.click('nav [data-open=drill]')
+
+test('穴埋め：初めは過去問の条文が、すべて隠れた状態で並ぶ', async page => {
+  await openDrill(page)
+  assert.ok(await page.locator('#drillList .blank').count() > 50)
+  assert.equal(await page.locator('#drillList .blank.open').count(), 0)
+  const first = page.locator('#drillList .blank').first()
+  assert.equal(await first.evaluate(el => getComputedStyle(el).color), 'rgba(0, 0, 0, 0)')
+  assert.equal(await page.locator('#drill').evaluate(el => el.scrollWidth - el.clientWidth), 0)
+})
+
+test('穴埋め：押すと表示して英語を読み、隠し直せる', async page => {
+  await fakeSpeech(page)
+  await openDrill(page)
+  const first = page.locator('#drillList .blank').first()
+  await first.click()
+  assert.equal(await page.locator('#drillList .blank.open').count(), 1)
+  const spoken = await page.evaluate(() => window.spoken)
+  assert.equal(spoken.length, 1)
+  assert.equal(spoken[0][0], 'en-GB')
+  assert.equal(await page.locator('#drillList .gloss').first().textContent(), spoken[0][1])
+  await first.press('Enter')
+  assert.equal(await page.evaluate(() => window.spoken.length), 2)
+  assert.equal(await page.locator('#drillList .gloss').count(), 1)
+  await page.click('#drillHide')
+  assert.equal(await page.locator('#drillList .blank.open, #drillList .gloss').count(), 0)
+})
+
+test('穴埋め：すべての空欄に英語がある', async page => {
+  await openDrill(page)
+  await page.selectOption('#drillScope', 'all')
+  const [count, missing] = await page.evaluate(() => {
+    const english = JSON.parse(document.getElementById('english').textContent)
+    const holes = [...document.querySelectorAll('#drillList .blank')]
+    return [holes.length, holes.map(x => x.textContent).filter(x => !english[x])]
+  })
+  assert.ok(count > 600)
+  assert.deepEqual(missing, [])
+  assert.equal(await page.locator('#drill').evaluate(el => el.scrollWidth - el.clientWidth), 0)
+})
+
+test('穴埋め：☆と年度で絞れる', async page => {
+  await openDrill(page)
+  await page.selectOption('#drillScope', 'fav')
+  assert.match(await page.locator('#drillCount').textContent(), /☆を付けたカードがありません/)
+  await page.click('#drill [data-close]')
+  await page.click('#n1 .star')
+  await openDrill(page)
+  assert.ok(await page.locator('#drillList .blank').count() > 0)
+  assert.deepEqual(await page.locator('#drillList .uses .ref').evaluateAll(x => [...new Set(x.map(b => b.dataset.id))]), ['1'])
+  await page.selectOption('#drillScope', '平成29')
+  assert.ok(await page.locator('#drillList .blank').count() > 0)
+})
+
+test('穴埋め：カードへ移り、開いた空欄と位置を保って戻る', async page => {
+  await fakeSpeech(page)
+  await openDrill(page)
+  const link = page.locator('#drillList .uses .ref').nth(20)
+  await link.scrollIntoViewIfNeeded()
+  await page.locator('#drillList .blank').first().evaluate(el => el.click())
+  const top = await page.locator('#drill').evaluate(el => el.scrollTop)
+  await link.click()
+  assert.equal(await page.locator('#drill').isVisible(), false)
+  const back = page.locator('article .back')
+  assert.match(await back.textContent(), /穴埋めに戻る/)
+  await back.click()
+  assert.equal(await page.locator('#drillList .blank.open').count(), 1)
+  assert.ok(Math.abs(await page.locator('#drill').evaluate(el => el.scrollTop) - top) <= 60)
+})
+
 // ---------- PDFを読む画面（reader/） ----------
 
 // 検査用のPDF。書体を埋め込まず、文字の対応表も確かめる。outside の頁だけ、余白の外にも文字を置く

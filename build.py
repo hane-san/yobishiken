@@ -37,6 +37,18 @@ def load_laws():
     return json.loads(read('laws.json'))
 
 
+def load_english():
+    """条文の穴埋めで読み上げる英語。キーは cards.json の marks の文言（漢数字の原文のまま）。"""
+    return json.loads(read('english.json'))
+
+
+def english_json(cards):
+    """画面の文言（算用数字）から英語を引く表。"""
+    english = load_english()
+    table = {arab(p): english[p] for card in cards for p in card['marks'] if p in english}
+    return json.dumps(table, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+
+
 def load_years():
     return [dict(zip(YEAR_FIELDS, line.split('|'))) for line in read('years.txt').splitlines() if line]
 
@@ -236,6 +248,7 @@ def build():
         'style': read('style.css').rstrip(),
         'cards': card_list(cards, laws),
         'laws': law_texts(cards, laws),
+        'english': english_json(cards),
         'toc': contents(cards),
         'years': year_list(years, titles),
         'yearRange': f'{years[0]["year"]}〜{years[-1]["year"]}年',

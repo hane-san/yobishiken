@@ -175,6 +175,20 @@ dialog::backdrop{background:#112e3490}
 .year small{color:var(--green-text)}
 .go{display:block;width:100%;margin:5px 0;font-size:15px}
 
+/* 条文の穴埋め。空欄は文字を透明にするので、開いても行の折返しは変わらない */
+.drillTools{display:flex;gap:6px;align-items:center}
+.drillTools select{flex:1;min-width:0;min-height:var(--tap);padding:0 8px;font:600 14px var(--ui);color:inherit;background:var(--card);border:1px solid var(--edge);border-radius:9px}
+.drillTools button{background:var(--green-soft);color:var(--green-text)}
+#drill>p{margin:10px 0;font-size:14px}
+#drill #drillCount{color:var(--muted);font:500 12px var(--ui)}
+#drill .law{margin-bottom:18px;font-size:15px;line-height:2.15}
+#drill .law .read b{line-height:32px}
+.blank{padding:4px 1px 3px;border-bottom:2px solid var(--edge);border-radius:4px;background:var(--chip);color:transparent;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.blank.open{border-bottom-color:transparent;background:var(--mark);color:inherit}
+.blank:focus-visible{outline:2px solid var(--green-text);outline-offset:1px}
+.gloss{margin:0 4px;font-size:13px;line-height:1.6;color:var(--green-text)}
+.uses{display:flex;flex-wrap:wrap;gap:4px 14px;font:500 12px/2 var(--ui)}
+
 /* 幅の狭い画面 */
 nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
 @media(max-width:365px){

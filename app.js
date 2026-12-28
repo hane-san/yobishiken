@@ -7,7 +7,7 @@ const all = (selector, root = document) => Array.from(root.querySelectorAll(sele
 const cards = all('article')
 const q = $('#q'), findBox = $('#find'), emptyBox = $('#empty'), resume = $('#resume')
 const searchBtn = $('#search'), openAllBtn = $('#openAll'), blindBtn = $('#blind'), favBtn = $('#fav')
-const tocPanel = $('#toc'), yearsPanel = $('#years'), guidePanel = $('#guide')
+const tocPanel = $('#toc'), yearsPanel = $('#years'), guidePanel = $('#guide'), drillPanel = $('#drill')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 let favOnly = false   // ☆を付けたカードだけを表示しているか
@@ -358,8 +358,9 @@ function openFromYears(id) {
 function openRef(ref) {
   const from = ref.closest('article'), panel = ref.closest('dialog')
   if (panel) {
+    const top = panel.scrollTop, name = panel === yearsPanel ? '年度別' : panel === drillPanel ? '穴埋め' : '使い方'
     panel.close()
-    openCard(ref.dataset.id, (panel === yearsPanel ? '年度別' : '使い方') + 'に戻る', () => openDialog(panel))
+    openCard(ref.dataset.id, name + 'に戻る', () => { openDialog(panel); panel.scrollTop = top })
   } else {
     const query = q.value, fav = favOnly
     openCard(ref.dataset.id, '#' + $('.no', from).textContent.slice(0, 3) + 'に戻る', () => {
@@ -410,6 +411,7 @@ document.addEventListener('click', event => {
 
 function openDialog(panel) {
   all('dialog[open]').forEach(dialog => dialog.close())
+  if (panel === drillPanel) renderDrill()
   panel.showModal()
 }
 all('[data-open]').forEach(button => button.onclick = () => openDialog(document.getElementById(button.dataset.open)))
@@ -453,6 +455,138 @@ for (const memo of all('[data-year]')) {
     status.textContent = save(key, memo.value) ? '保存しました' : '保存できません。メモを別の場所にコピーしてください'
   }
 }
+
+// ---------- 条文の穴埋め ----------
+// カードの「根拠になる文言」を空欄にして条文を並べる。空欄を押すと文言を表示し、英語を読み上げる。
+// どの空欄を開いたかは保存しない
+
+const drillScope = $('#drillScope'), drillList = $('#drillList'), drillCount = $('#drillCount')
+const english = JSON.parse($('#english').textContent)
+const LAW_ORDER = ['', '借', '執', '登', '破']
+let drawnScope = null   // 今並べているカードの番号。同じなら作り直さず、開いた空欄を残す
+
+for (const memo of all('[data-year]')) {
+  drillScope.add(new Option(memo.dataset.year + '年', memo.dataset.year), drillScope.querySelector('[value=fav]'))
+}
+
+function drillCards() {
+  const scope = drillScope.value
+  if (scope === 'all') return cards
+  if (scope === 'fav') return cards.filter(card => stars.has(card.id))
+  const from = scope === 'past' ? yearsPanel : $('[data-year="' + scope + '"]', yearsPanel).closest('.year')
+  const ids = new Set(all('.go', from).map(button => 'n' + button.dataset.id))
+  return cards.filter(card => ids.has(card.id))
+}
+function articleOrder(key) {
+  const [, law, number, branch] = key.match(/^(\D*)(\d+)(?:_(\d+))?$/)
+  return [LAW_ORDER.indexOf(law), Number(number), Number(branch || 0)]
+}
+// 文言を空欄に置き換える。重なる文言は、長い方を空欄にする
+function blank(paragraph, phrases) {
+  const node = Array.from($('.read', paragraph).childNodes).find(x => x.nodeType === Node.TEXT_NODE)
+  const spans = []
+  for (const phrase of [...phrases].sort((a, b) => b.length - a.length)) {
+    const at = node.data.indexOf(phrase), end = at + phrase.length
+    if (at >= 0 && spans.every(span => end <= span[0] || at >= span[1])) spans.push([at, end])
+  }
+  // 後ろから切ると、前の位置がずれない
+  for (const [at, end] of spans.sort((a, b) => b[0] - a[0])) {
+    node.splitText(end)
+    const part = node.splitText(at), hole = document.createElement('span')
+    hole.className = 'blank'
+    hole.textContent = part.data
+    hole.tabIndex = 0
+    hole.setAttribute('role', 'button')
+    hole.setAttribute('aria-label', '空欄')
+    part.replaceWith(hole)
+  }
+}
+function drillArticle([key, spot]) {
+  const law = lawText(key.replace('_', 'の')).cloneNode(true)
+  const paragraphs = all('p', law)
+  all('.orig', law).forEach(x => x.remove())
+  for (const [i, phrases] of spot.paragraphs) blank(paragraphs[i], phrases)
+  const uses = document.createElement('div')
+  uses.className = 'uses'
+  for (const card of spot.cards) {
+    const button = document.createElement('button')
+    button.className = 'ref'
+    button.dataset.id = card.id.slice(1)
+    button.textContent = '#' + $('.no', card).textContent.slice(0, 3) + ' ' + $('.topic', card).textContent
+    uses.append(button)
+  }
+  law.append(uses)
+  return law
+}
+function renderDrill() {
+  const chosen = drillCards(), scope = chosen.map(card => card.id).join()
+  if (scope === drawnScope) return
+  drawnScope = scope
+  // 条文ごと、段落ごとに、空欄にする文言を集める
+  const spots = new Map()
+  for (const card of chosen) {
+    for (const jump of all('.jump', card)) {
+      const [, key, i] = jump.dataset.to.match(/^r\d+-(.+)-(\d+)$/)
+      let spot = spots.get(key)
+      if (!spot) spots.set(key, spot = { paragraphs: new Map(), cards: new Set() })
+      if (!spot.paragraphs.has(i)) spot.paragraphs.set(i, new Set())
+      spot.paragraphs.get(i).add($('mark', jump).textContent)
+      spot.cards.add(card)
+    }
+  }
+  const sorted = [...spots].sort(([a], [b]) => {
+    const x = articleOrder(a), y = articleOrder(b)
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]
+  })
+  drillList.replaceChildren(...sorted.map(drillArticle))
+  drillCount.textContent = sorted.length
+    ? '条文' + sorted.length + '件、空欄' + all('.blank', drillList).length + 'か所'
+    : '☆を付けたカードがありません。カードの右上の☆を押してください。'
+}
+
+function speak(text) {
+  const synth = window.speechSynthesis
+  if (!synth) return
+  synth.cancel()
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = 'en-GB'
+  utterance.rate = 0.9
+  synth.speak(utterance)
+}
+function openBlank(hole) {
+  const text = english[hole.textContent]
+  if (!hole.classList.contains('open')) {
+    hole.classList.add('open')
+    hole.removeAttribute('aria-label')
+    if (text) {
+      const gloss = document.createElement('span')
+      gloss.className = 'gloss'
+      gloss.lang = 'en-GB'
+      gloss.textContent = text
+      hole.after(gloss)
+    }
+  }
+  if (text) speak(text)
+}
+drillList.addEventListener('click', event => {
+  const hole = event.target.closest('.blank')
+  if (hole) openBlank(hole)
+})
+drillList.addEventListener('keydown', event => {
+  if (!event.target.matches('.blank') || event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  openBlank(event.target)
+})
+drillScope.onchange = () => { renderDrill(); drillPanel.scrollTop = 0 }
+$('#drillHide').onclick = () => {
+  window.speechSynthesis?.cancel()
+  all('.gloss', drillList).forEach(gloss => gloss.remove())
+  all('.blank.open', drillList).forEach(hole => {
+    hole.classList.remove('open')
+    hole.setAttribute('aria-label', '空欄')
+  })
+}
+drillPanel.addEventListener('close', () => window.speechSynthesis?.cancel())
 
 // 上へ戻り始めたときだけ、目次のボタンを下に出す
 const float = $('#float')
