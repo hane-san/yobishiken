@@ -181,6 +181,7 @@ dialog::backdrop{background:#112e3490}
 .drillModes button[aria-pressed=true]{background:var(--green);color:#fff}
 .drillTools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #kaijiSubject{flex:1 1 60%}
+#kaijiKind{flex:1 1 100%}
 #kaijiYear,#kaijiTimes{flex:1 1 40%}
 .drillTools select[hidden]{display:none}
 .drillTools select{flex:1;min-width:0;min-height:var(--tap);padding:0 8px;font:600 14px var(--ui);color:inherit;background:var(--card);border:1px solid var(--edge);border-radius:9px}
@@ -192,7 +193,9 @@ dialog::backdrop{background:#112e3490}
 #drill .kaiji p{padding-left:40px}
 #drill .kaiji .depth2{margin-left:26px}
 #drill .kaiji .depth3{margin-left:39px}
-.asked{margin-right:4px;font:600 11px var(--ui);color:var(--muted);white-space:nowrap}
+.asked{margin-right:4px;font:600 11px var(--ui);color:var(--muted);word-break:keep-all}
+.blank.other{border-bottom-style:dashed}
+#drill .kaiji .wide .read{white-space:pre-wrap;tab-size:2}
 .blank{padding:4px 1px 3px;border-bottom:2px solid var(--edge);border-radius:4px;background:var(--chip);color:transparent;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .blank.open{border-bottom-color:transparent;background:var(--mark);color:inherit}
 .blank:focus-visible{outline:2px solid var(--green-text);outline-offset:1px}

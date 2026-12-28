@@ -554,7 +554,8 @@ function renderDrill() {
 // ---------- 条文の穴埋め：海事代理士 ----------
 // 過去問で空欄になった語を、条文の同じ位置で空欄にする。データは大きいので、初めて開いたときに読む
 
-const kaijiList = $('#kaijiList'), kaijiSubject = $('#kaijiSubject'), kaijiYear = $('#kaijiYear'), kaijiTimes = $('#kaijiTimes')
+const kaijiList = $('#kaijiList'), kaijiSubject = $('#kaijiSubject'), kaijiKind = $('#kaijiKind'), kaijiYear = $('#kaijiYear'), kaijiTimes = $('#kaijiTimes')
+const KINDS = { f: '', x: '○×', o: '口述' }   // 問われ方。空欄は [始まり, 終わり, 穴埋めの年度, ○×の年度, 口述の年度]
 const HEAVY = ['船舶法', '船舶安全法', '船員法', '船職法']   // 筆記の配点が20点の科目（ほかは10点）
 let drillMode = 'minpo', kaiji = null, drawnKaiji = null
 
@@ -568,7 +569,7 @@ function loadKaiji() {
   for (const subject of kaiji.subjects) {
     kaijiSubject.add(new Option(subject.name + (HEAVY.includes(subject.name) ? '（20点）' : ''), subject.name))
   }
-  const years = new Set(kaiji.subjects.flatMap(s => s.articles.flatMap(a => a.rows.flatMap(r => r[3].flatMap(b => b[2])))))
+  const years = new Set(kaiji.subjects.flatMap(s => s.articles.flatMap(a => a.rows.flatMap(r => r[3].flatMap(b => askedYears(b, ''))))))
   // 新しい年度を上に置く
   for (const code of [...years].sort((a, b) => a[0] === b[0] ? b.localeCompare(a) : a[0] === 'R' ? -1 : 1)) {
     kaijiYear.add(new Option(yearName(code), code))
@@ -580,13 +581,21 @@ function element(tag, name, text) {
   if (text) made.textContent = text
   return made
 }
-function kaijiBlank(text, years) {
-  const hole = element('span', 'blank', text)
+// 空欄が問われた年度。問われ方を選んだときは、その問われ方の年度だけ
+function askedYears([, , ...groups], kind) {
+  const chosen = kind ? groups[Object.keys(KINDS).indexOf(kind)] : groups.flat()
+  return [...new Set(chosen)].sort()
+}
+const shortYear = code => code[0] + Number(code.slice(1))
+function kaijiBlank(text, blank) {
+  const hole = element('span', blank[2].length ? 'blank' : 'blank other', text)   // 穴埋めで出ていない語は下線を点線にする
   hole.tabIndex = 0
   hole.setAttribute('role', 'button')
   hole.setAttribute('aria-label', '空欄')
   hole.dataset.en = kaiji.english[text] || ''
-  hole.dataset.asked = years.map(code => code[0] + Number(code.slice(1))).join('・')
+  hole.dataset.years = askedYears(blank, kaijiKind.value).map(shortYear).join('・')
+  hole.dataset.asked = Object.values(KINDS).map((name, i) => blank[i + 2].length ? name + blank[i + 2].map(shortYear).join('・') : '')
+    .filter(Boolean).join('／')
   return hole
 }
 function kaijiArticle(subject, article, wanted) {
@@ -595,11 +604,14 @@ function kaijiArticle(subject, article, wanted) {
   const law = article.law.startsWith(subject.law) ? subject.name + article.law.slice(subject.law.length) : article.law
   box.append(element('h4', '', law + ' ' + article.label + article.caption))
   for (const [label, depth, text, blanks] of article.rows) {
-    const line = element('p', depth ? 'item depth' + depth : ''), read = element('span', 'read')
+    // 表の行は、原文の改行と区切りをそのまま見せる
+    const names = [depth ? 'item depth' + depth : '', /[\t\n]/.test(text) ? 'wide' : ''].filter(Boolean).join(' ')
+    const line = element('p', names), read = element('span', 'read')
     read.append(element('b', '', label))
     let done = 0
-    for (const [from, to, years] of blanks.filter(wanted)) {
-      read.append(text.slice(done, from), kaijiBlank(text.slice(from, to), years))
+    for (const blank of blanks.filter(wanted)) {
+      const [from, to] = blank
+      read.append(text.slice(done, from), kaijiBlank(text.slice(from, to), blank))
       done = to
     }
     read.append(text.slice(done))
@@ -610,15 +622,18 @@ function kaijiArticle(subject, article, wanted) {
 }
 function renderKaiji() {
   loadKaiji()
-  const key = [kaijiSubject.value, kaijiYear.value, kaijiTimes.value].join()
+  const key = [kaijiSubject.value, kaijiKind.value, kaijiYear.value, kaijiTimes.value].join()
   if (key !== drawnKaiji) {
     drawnKaiji = key
     const subject = kaiji.subjects.find(s => s.name === kaijiSubject.value)
-    const wanted = ([, , years]) => years.length >= Number(kaijiTimes.value) && (!kaijiYear.value || years.includes(kaijiYear.value))
+    const wanted = blank => {
+      const years = askedYears(blank, kaijiKind.value)
+      return years.length >= Number(kaijiTimes.value) && (!kaijiYear.value || years.includes(kaijiYear.value))
+    }
     const chosen = subject.articles.filter(a => a.rows.some(row => row[3].some(wanted)))
     kaijiList.replaceChildren(...chosen.map(article => kaijiArticle(subject, article, wanted)))
   }
-  countBlanks(kaijiList, 'この条件で問われた語はありません。年度か回数を変えてください。')
+  countBlanks(kaijiList, 'この条件で問われた語はありません。問われ方、年度、回数のどれかを変えてください。')
 }
 function setDrillMode(mode) {
   drillMode = mode
@@ -631,7 +646,7 @@ all('[data-mode]', drillPanel).forEach(button => button.onclick = () => {
   renderDrill()
   drillPanel.scrollTop = 0
 })
-for (const select of [kaijiSubject, kaijiYear, kaijiTimes]) {
+for (const select of [kaijiSubject, kaijiKind, kaijiYear, kaijiTimes]) {
   select.onchange = () => { renderDrill(); drillPanel.scrollTop = 0 }
 }
 

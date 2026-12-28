@@ -56,7 +56,7 @@
     <button data-mode="kaiji" aria-pressed="false">海事代理士</button>
   </div>
   <p data-for="minpo">空欄は、カードの「根拠になる文言」です。入る言葉を考えてから押すと、文言が表示され、英語が読み上げられます。もう一度押すと、もう一度読みます。</p>
-  <p data-for="kaiji" hidden>空欄は、海事代理士の筆記試験（平成29年〜令和7年度）で問われた語です。押すと、語と英語と出題年度が表示され、英語が読み上げられます。条文は2026年4月1日の時点です。</p>
+  <p data-for="kaiji" hidden>空欄は、海事代理士の試験（平成29年〜令和7年度）で問われた語です。点線の下線は、穴埋めでは出ず、○×の肢か口述で問われた語です。押すと、語と英語と出題年度が表示され、英語が読み上げられます。条文は2026年4月1日の時点です。</p>
   <div class="drillTools">
     <select id="drillScope" data-for="minpo" aria-label="穴埋めにする範囲">
       <option value="past">過去問（全年度）</option>
@@ -65,6 +65,12 @@
     </select>
     <select id="kaijiSubject" data-for="kaiji" aria-label="科目" hidden></select>
     <button id="drillHide">隠し直す</button>
+    <select id="kaijiKind" data-for="kaiji" aria-label="問われ方" hidden>
+      <option value="">すべての問われ方</option>
+      <option value="f">穴埋め</option>
+      <option value="x">○×の肢</option>
+      <option value="o">口述</option>
+    </select>
     <select id="kaijiYear" data-for="kaiji" aria-label="出題年度" hidden>
       <option value="">全年度</option>
     </select>
@@ -110,10 +116,12 @@
     </ul>
     <h3 class="cap">海事代理士</h3>
     <ul>
-      <li>科目を一つ選ぶと、過去問で空欄になった条文が並びます。出題年度や、問われた回数でも絞れます。回数は、同じ条文の同じ語が問われた年度の数です。</li>
+      <li>科目を一つ選ぶと、過去問で問われた語のある条文が並びます。問われ方、出題年度、回数で絞れます。回数は、同じ条文の同じ語が問われた年度の数です。</li>
+      <li>問われ方は3つです。穴埋めは、筆記で語を書かせた箇所です。○×の肢は、誤りの肢で入れ替えられた語と、正しい肢に出た数字や行政庁などです。口述は、口述試験で答える語で、船舶法、船舶安全法、船員法、船職法にあります。</li>
+      <li>開いた語の後ろの「R1」は穴埋め、「○×R3」は○×の肢、「口述R5」は口述で問われた年度です。</li>
       <li>条文は2026年4月1日の時点のものです。改正で文言が変わった問題や、条文との対応を確かめられなかった問題は載せていません。</li>
-      <li>同じ行に答えの語が繰り返し出るときは、2字以上の語ならまとめて空欄にします。</li>
-      <li>日本国憲法、民法、国土交通省設置法は、ここには入っていません。</li>
+      <li>穴埋めの語が同じ行に繰り返し出るときは、2字以上の語ならまとめて空欄にします。</li>
+      <li>口述の答えは、過去の模範解答に改正前の言い方が残っていることがあります。空欄は現行の条文の語です。</li>
       <li>アドレスの末尾に「?drill=kaiji」を付けて開くと、この画面から始まります。</li>
     </ul>
   </details>

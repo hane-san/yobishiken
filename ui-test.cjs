@@ -497,7 +497,7 @@ test('海事代理士：押すと英語を読んで出題年度を示し、隠�
   assert.equal(spoken.length, 1)
   assert.equal(spoken[0][0], 'en-GB')
   assert.equal(await page.locator('#kaijiList .gloss').textContent(), spoken[0][1])
-  assert.match(await page.locator('#kaijiList .asked').textContent(), /^[HR]\d+(・[HR]\d+)*$/)
+  assert.match(await page.locator('#kaijiList .asked').textContent(), /^(○×|口述)?[HR]\d+(・[HR]\d+)*(／(○×|口述)[HR]\d+(・[HR]\d+)*)*$/)
   await first.press('Enter')
   assert.equal(await page.evaluate(() => window.spoken.length), 2)
   assert.equal(await page.locator('#kaijiList .asked').count(), 1)
@@ -509,7 +509,8 @@ test('海事代理士：全科目で、空欄に英語があり、横にはみ�
   await openKaiji(page)
   let total = 0
   const subjects = await page.locator('#kaijiSubject option').evaluateAll(list => list.map(x => x.value))
-  assert.equal(subjects.length, 17)
+  assert.equal(subjects.length, 20)
+  assert.ok(['憲法', '民法', '設置法'].every(x => subjects.includes(x)))
   for (const subject of subjects) {
     await page.selectOption('#kaijiSubject', subject)
     const [count, missing, over] = await page.evaluate(() => {
@@ -520,7 +521,7 @@ test('海事代理士：全科目で、空欄に英語があり、横にはみ�
     assert.ok(count > 0, subject)
     total += count
   }
-  assert.ok(total > 900, String(total))
+  assert.ok(total > 1600, String(total))
 })
 
 test('海事代理士：出題年度と回数で絞れる', async page => {
@@ -530,12 +531,30 @@ test('海事代理士：出題年度と回数で絞れる', async page => {
   await page.selectOption('#kaijiTimes', '3')
   const often = await holes(page).count()
   assert.ok(often > 0 && often < all)
-  assert.ok(await holes(page).evaluateAll(list => list.every(x => x.dataset.asked.split('・').length >= 3)))
+  assert.ok(await holes(page).evaluateAll(list => list.every(x => x.dataset.years.split('・').length >= 3)))
   await page.selectOption('#kaijiTimes', '1')
   await page.selectOption('#kaijiYear', 'R07')
   const recent = await holes(page).count()
   assert.ok(recent > 0 && recent < all)
-  assert.ok(await holes(page).evaluateAll(list => list.every(x => x.dataset.asked.split('・').includes('R7'))))
+  assert.ok(await holes(page).evaluateAll(list => list.every(x => x.dataset.years.split('・').includes('R7'))))
+})
+
+test('海事代理士：問われ方で絞れて、穴埋めで出ていない語は点線の下線', async page => {
+  await openKaiji(page)
+  const all = await holes(page).count()
+  await page.selectOption('#kaijiKind', 'f')
+  const filled = await holes(page).count()
+  assert.ok(filled > 0 && filled < all)
+  assert.equal(await page.locator('#kaijiList .blank.other').count(), 0)
+  await page.selectOption('#kaijiKind', 'o')
+  assert.ok(await holes(page).count() > 0)
+  assert.ok(await holes(page).evaluateAll(list => list.every(x => x.dataset.asked.includes('口述'))))
+  await page.selectOption('#kaijiKind', 'x')
+  assert.ok(await holes(page).evaluateAll(list => list.every(x => x.dataset.asked.includes('○×'))))
+  const only = page.locator('#kaijiList .blank.other').first()
+  assert.equal(await only.evaluate(x => getComputedStyle(x).borderBottomStyle), 'dashed')
+  await only.click()
+  assert.doesNotMatch(await page.locator('#kaijiList .asked').textContent(), /^[HR]/)
 })
 
 test('海事代理士：「?drill=kaiji」で開くと、この画面から始まる', async page => {

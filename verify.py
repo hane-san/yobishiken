@@ -162,9 +162,10 @@ def check_kaiji():
             found = 0
             for label, depth, text, blanks in article['rows']:
                 done = 0
-                for start, end, years in blanks:
+                for start, end, *asked in blanks:          # asked は 穴埋め・○×・口述 の年度の一覧
                     check(done <= start < end <= len(text), where, f'空欄の位置がおかしい: {start}-{end}')
-                    check(years and all(re.fullmatch(r'H29|H30|R0[1-9]', y) for y in years), where, f'出題年度がおかしい: {years}')
+                    check(len(asked) == 3 and any(asked), where, f'問われ方の形がおかしい: {asked}')
+                    check(all(re.fullmatch(r'H29|H30|R0[1-9]', y) for years in asked for y in years), where, f'出題年度がおかしい: {asked}')
                     words.add(text[start:end])
                     done = end
                     found += 1
