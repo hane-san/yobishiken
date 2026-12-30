@@ -37,6 +37,38 @@ def load_laws():
     return json.loads(read('laws.json'))
 
 
+def load_english():
+    """条文の穴埋めで読み上げる英語。キーは cards.json の marks の文言（漢数字の原文のまま）。"""
+    return json.loads(read('english.json'))
+
+
+def english_json(cards):
+    """画面の文言（算用数字）から英語を引く表。"""
+    english = load_english()
+    table = {arab(p): english[p] for card in cards for p in card['marks'] if p in english}
+    return script_json(table)
+
+
+def load_kaiji():
+    """海事代理士の条文穴埋め。hane-san/kaiji-dairishi の tools/export_drill.py が書き出すので、直接直さない。"""
+    return json.loads(read('kaiji.json'))
+
+
+def load_kaiji_english():
+    """海事代理士の空欄で読み上げる英語。キーは条文中の空欄の文言（原文のまま）。"""
+    return json.loads(read('kaiji-english.json'))
+
+
+def load_kaiji_plain():
+    """海事代理士の文語の行を、現代の日本語に言い換えた文。キーは条文の行（原文のまま）。"""
+    return json.loads(read('kaiji-plain.json'))
+
+
+def script_json(value):
+    """<script> の中に置く JSON。"""
+    return json.dumps(value, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+
+
 def load_years():
     return [dict(zip(YEAR_FIELDS, line.split('|'))) for line in read('years.txt').splitlines() if line]
 
@@ -236,6 +268,10 @@ def build():
         'style': read('style.css').rstrip(),
         'cards': card_list(cards, laws),
         'laws': law_texts(cards, laws),
+        'english': english_json(cards),
+        'kaiji': script_json(load_kaiji()),
+        'kaijiEnglish': script_json(load_kaiji_english()),
+        'kaijiPlain': script_json(load_kaiji_plain()),
         'toc': contents(cards),
         'years': year_list(years, titles),
         'yearRange': f'{years[0]["year"]}〜{years[-1]["year"]}年',

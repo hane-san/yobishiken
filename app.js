@@ -1,5 +1,5 @@
 // 画面の動き。build.py が index.html の末尾に埋め込む。
-// localStorage のキー（mp-stars、mp-year-年名、mp-position-v2）と値の形は変えない。変えると利用者の記録が失われる。
+// localStorage のキー（mp-stars、mp-year-年名、mp-position-v2、mp-kaiji-stars、mp-kaiji-view）と値の形は変えない。変えると利用者の記録が失われる。
 
 const $ = (selector, root = document) => root.querySelector(selector)
 const all = (selector, root = document) => Array.from(root.querySelectorAll(selector))
@@ -7,7 +7,7 @@ const all = (selector, root = document) => Array.from(root.querySelectorAll(sele
 const cards = all('article')
 const q = $('#q'), findBox = $('#find'), emptyBox = $('#empty'), resume = $('#resume')
 const searchBtn = $('#search'), openAllBtn = $('#openAll'), blindBtn = $('#blind'), favBtn = $('#fav')
-const tocPanel = $('#toc'), yearsPanel = $('#years'), guidePanel = $('#guide')
+const tocPanel = $('#toc'), yearsPanel = $('#years'), guidePanel = $('#guide'), drillPanel = $('#drill')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 let favOnly = false   // ☆を付けたカードだけを表示しているか
@@ -358,8 +358,9 @@ function openFromYears(id) {
 function openRef(ref) {
   const from = ref.closest('article'), panel = ref.closest('dialog')
   if (panel) {
+    const top = panel.scrollTop, name = panel === yearsPanel ? '年度別' : panel === drillPanel ? '穴埋め' : '使い方'
     panel.close()
-    openCard(ref.dataset.id, (panel === yearsPanel ? '年度別' : '使い方') + 'に戻る', () => openDialog(panel))
+    openCard(ref.dataset.id, name + 'に戻る', () => { openDialog(panel); panel.scrollTop = top })
   } else {
     const query = q.value, fav = favOnly
     openCard(ref.dataset.id, '#' + $('.no', from).textContent.slice(0, 3) + 'に戻る', () => {
@@ -410,6 +411,7 @@ document.addEventListener('click', event => {
 
 function openDialog(panel) {
   all('dialog[open]').forEach(dialog => dialog.close())
+  if (panel === drillPanel) renderDrill()
   panel.showModal()
 }
 all('[data-open]').forEach(button => button.onclick = () => openDialog(document.getElementById(button.dataset.open)))
@@ -454,6 +456,536 @@ for (const memo of all('[data-year]')) {
   }
 }
 
+// ---------- 条文の穴埋め ----------
+// カードの「根拠になる文言」を空欄にして条文を並べる。空欄を押すと文言を表示し、英語を読み上げる。
+// どの空欄を開いたかは保存しない
+
+const drillScope = $('#drillScope'), drillList = $('#drillList'), drillCount = $('#drillCount')
+const english = JSON.parse($('#english').textContent)
+const LAW_ORDER = ['', '借', '執', '登', '破']
+let drawnScope = null   // 今並べているカードの番号。同じなら作り直さず、開いた空欄を残す
+
+for (const memo of all('[data-year]')) {
+  drillScope.add(new Option(memo.dataset.year + '年', memo.dataset.year), drillScope.querySelector('[value=fav]'))
+}
+
+function drillCards() {
+  const scope = drillScope.value
+  if (scope === 'all') return cards
+  if (scope === 'fav') return cards.filter(card => stars.has(card.id))
+  const from = scope === 'past' ? yearsPanel : $('[data-year="' + scope + '"]', yearsPanel).closest('.year')
+  const ids = new Set(all('.go', from).map(button => 'n' + button.dataset.id))
+  return cards.filter(card => ids.has(card.id))
+}
+function articleOrder(key) {
+  const [, law, number, branch] = key.match(/^(\D*)(\d+)(?:_(\d+))?$/)
+  return [LAW_ORDER.indexOf(law), Number(number), Number(branch || 0)]
+}
+// 文言を空欄に置き換える。重なる文言は、長い方を空欄にする
+function blank(paragraph, phrases) {
+  const node = Array.from($('.read', paragraph).childNodes).find(x => x.nodeType === Node.TEXT_NODE)
+  const spans = []
+  for (const phrase of [...phrases].sort((a, b) => b.length - a.length)) {
+    const at = node.data.indexOf(phrase), end = at + phrase.length
+    if (at >= 0 && spans.every(span => end <= span[0] || at >= span[1])) spans.push([at, end])
+  }
+  // 後ろから切ると、前の位置がずれない
+  for (const [at, end] of spans.sort((a, b) => b[0] - a[0])) {
+    node.splitText(end)
+    const part = node.splitText(at), hole = document.createElement('span')
+    hole.className = 'blank'
+    hole.textContent = part.data
+    hole.tabIndex = 0
+    hole.setAttribute('role', 'button')
+    hole.setAttribute('aria-label', '空欄')
+    part.replaceWith(hole)
+  }
+}
+function drillArticle([key, spot]) {
+  const law = lawText(key.replace('_', 'の')).cloneNode(true)
+  const paragraphs = all('p', law)
+  all('.orig', law).forEach(x => x.remove())
+  for (const [i, phrases] of spot.paragraphs) blank(paragraphs[i], phrases)
+  const uses = document.createElement('div')
+  uses.className = 'uses'
+  for (const card of spot.cards) {
+    const button = document.createElement('button')
+    button.className = 'ref'
+    button.dataset.id = card.id.slice(1)
+    button.textContent = '#' + $('.no', card).textContent.slice(0, 3) + ' ' + $('.topic', card).textContent
+    uses.append(button)
+  }
+  law.append(uses)
+  return law
+}
+function renderMinpo() {
+  const chosen = drillCards(), scope = chosen.map(card => card.id).join()
+  if (scope === drawnScope) return countBlanks(drillList, '☆を付けたカードがありません。カードの右上の☆を押してください。')
+  drawnScope = scope
+  // 条文ごと、段落ごとに、空欄にする文言を集める
+  const spots = new Map()
+  for (const card of chosen) {
+    for (const jump of all('.jump', card)) {
+      const [, key, i] = jump.dataset.to.match(/^r\d+-(.+)-(\d+)$/)
+      let spot = spots.get(key)
+      if (!spot) spots.set(key, spot = { paragraphs: new Map(), cards: new Set() })
+      if (!spot.paragraphs.has(i)) spot.paragraphs.set(i, new Set())
+      spot.paragraphs.get(i).add($('mark', jump).textContent)
+      spot.cards.add(card)
+    }
+  }
+  const sorted = [...spots].sort(([a], [b]) => {
+    const x = articleOrder(a), y = articleOrder(b)
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]
+  })
+  drillList.replaceChildren(...sorted.map(drillArticle))
+  countBlanks(drillList, '☆を付けたカードがありません。カードの右上の☆を押してください。')
+}
+function countBlanks(list, none, output = drillCount) {
+  output.textContent = list.children.length
+    ? '条文' + list.children.length + '件、空欄' + all('.blank', list).length + 'か所'
+    : none
+}
+function renderDrill() {
+  if (drillMode !== 'kaiji') renderMinpo()
+  else {
+    loadKaiji()
+    if (seaSubject.hidden) paintChart()
+    else renderKaiji()
+  }
+  paintVoyage()
+}
+
+// ---------- 条文の穴埋め：海事代理士 ----------
+// 過去問で空欄になった語を、条文の同じ位置で空欄にする。データは大きいので、初めて開いたときに読む。
+// 画面は「海図」（科目の一覧）と科目の二つ。☆は mp-kaiji-stars、最後に見た科目と読み上げの入切は mp-kaiji-view に保存する
+
+const kaijiList = $('#kaijiList'), kaijiSubject = $('#kaijiSubject'), kaijiYear = $('#kaijiYear'), kaijiTimes = $('#kaijiTimes')
+const seaHome = $('#seaHome'), seaSubject = $('#seaSubject'), seaStars = $('#seaStars'), seaSound = $('#seaSound')
+const seaIndex = $('#seaIndex'), seaWords = $('#seaWords'), seaResume = $('#seaResume'), voyage = $('.voyage', drillPanel)
+const KINDS = { f: '', x: '○×', o: '口述' }   // 問われ方。空欄は [始まり, 終わり, 穴埋めの年度, ○×の年度, 口述の年度]
+const HEAVY = ['船舶法', '船舶安全法', '船員法', '船職法']   // 筆記の配点が20点の科目（ほかは10点）。口述もこの4科目
+// 海図の並び。科目を5つの海域に分け、何の法律かを一言添える
+const SEAS = [
+  ['船そのもの', 'ship', {
+    船舶法: '船の国籍と戸籍。日本船舶の要件、登記・登録、船舶国籍証書',
+    船舶安全法: '船の安全。設備の基準と、定期・中間・臨時などの検査',
+    トン数法: '船の大きさの測り方と、国際トン数証書',
+    造船法: '造船の施設の新設などの手続と、造船業の基盤づくり',
+    リサイクル法: '船の解体（再資源化）の安全。有害物質の一覧表と解体の許可'
+  }],
+  ['船で働く人', 'crew', {
+    船員法: '船長の職務、雇入契約、労働時間や休日など、船員の働き方',
+    船職法: '船に乗り組むための資格。海技士と小型船舶操縦士の免許',
+    船員職安法: '船員の職業紹介、募集、派遣のルール'
+  }],
+  ['海の仕事', 'trade', {
+    海上運送法: '旅客や貨物を海で運ぶ事業の許可や届出と、輸送の安全',
+    内航法: '国内の港の間で貨物を運ぶ内航海運業の登録と届出',
+    港湾運送法: '港で貨物の積み卸しなどをする事業の許可と秩序'
+  }],
+  ['海の交通と環境', 'watch', {
+    港則法: '港の中の船の交通ルールと整とん',
+    海交法: '混み合う海域（東京湾、伊勢湾、瀬戸内海）の特別な交通ルール',
+    海洋汚染法: '油や廃棄物の排出を規制し、海の汚染と海上火災を防ぐ',
+    領海等法: '日本の領海などを通る外国船舶の航行のルール',
+    国際保安法: '国際航海をする船と港を、危害行為から守る'
+  }],
+  ['土台の法律', 'base', {
+    憲法: '国の最高法規。人権と統治のしくみ',
+    民法: '私人どうしの権利と義務の基本法',
+    商法: '第三編の「海商」。船舶、海上の運送、衝突、救助など',
+    設置法: '国土交通省と地方運輸局の組織と仕事の分担'
+  }]
+]
+// 文語（カタカナ）の条文がある科目と、よく出る言い方
+const OLD_WORDS = [
+  ['〜ニ非ザレバ', '〜でなければ'],
+  ['〜スベシ', '〜しなければならない'],
+  ['〜スルコトヲ得', '〜することができる'],
+  ['〜ヲ謂フ', '〜をいう'],
+  ['〜ト看做ス', '〜とみなす'],
+  ['但シ', 'ただし'],
+  ['準用', 'ほかの場面の規定を、必要な読み替えをして当てはめること']
+]
+const OLD_LAWS = {
+  船舶法: [['船籍港', '船の本籍にあたる港'], ['管海官庁', '船舶の事務を扱う役所（地方運輸局など）'], ['嘱託', 'ほかの役所などに頼むこと'], ['疎明', '一応確からしいと示すこと']],
+  船舶安全法: [['堪航性', '航海に耐える能力'], ['管海官庁', '船舶の事務を扱う役所。施行規則では、日本にある船舶はその所在地を管轄する地方運輸局長（運輸監理部長を含む。場所により運輸支局長や海事事務所長など）、日本の外にある船舶は関東運輸局長、原子力船などは国土交通大臣']]
+}
+const NUMBERS = /^[0-9０-９一二三四五六七八九十百千万]+$|[0-9０-９一二三四五六七八九十百千万]+(?:年|箇年|か月|ヶ月|箇月|月|日|週間|時間|分の|分間|分|円|万円|人|名|歳|回|総?トン|噸|メートル|海里|パーセント|キロ)|過半数|半数/
+const OFFICES = /大臣|官庁|局長|長官|知事|市町村長|裁判所|法務局|登記所|運輸局|運輸支局|海上保安|監督署|機構|協会|委員会|領事|税関|警察|港長/
+const wordType = word => NUMBERS.test(word) ? 'n' : OFFICES.test(word) ? 'g' : ''
+
+let drillMode = 'minpo', kaiji = null, drawnKaiji = null, seaKind = '', seaType = ''
+const savedSeaStars = loadJSON('mp-kaiji-stars')
+const seaFavs = new Set(Array.isArray(savedSeaStars) ? savedSeaStars : [])
+const seaView = { subject: '', sound: true, ...loadJSON('mp-kaiji-view') }
+const keepView = () => save('mp-kaiji-view', JSON.stringify(seaView))
+
+function yearName(code) {   // 'H29' → '平成29'、'R01' → '令和1'
+  return (code[0] === 'H' ? '平成' : '令和') + Number(code.slice(1))
+}
+const portNames = () => SEAS.flatMap(([, , ports]) => Object.keys(ports))
+const subjectOf = name => kaiji.subjects.find(s => s.name === name)
+function loadKaiji() {
+  if (kaiji) return
+  kaiji = JSON.parse($('#kaiji').textContent)
+  kaiji.english = JSON.parse($('#kaijiEnglish').textContent)
+  kaiji.plain = JSON.parse($('#kaijiPlain').textContent)
+  // 科目は、海図に並ぶ順にそろえる
+  const order = portNames()
+  kaiji.subjects.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
+  for (const subject of kaiji.subjects) kaijiSubject.add(new Option(subject.name, subject.name))
+  const years = new Set(kaiji.subjects.flatMap(s => s.articles.flatMap(a => a.rows.flatMap(r => r[3].flatMap(b => askedYears(b, ''))))))
+  // 新しい年度を上に置く
+  for (const code of [...years].sort((a, b) => a[0] === b[0] ? b.localeCompare(a) : a[0] === 'R' ? -1 : 1)) {
+    kaijiYear.add(new Option(yearName(code), code))
+  }
+  drawChart()
+  paintSound()
+}
+function element(tag, name, text) {
+  const made = document.createElement(tag)
+  if (name) made.className = name
+  if (text) made.textContent = text
+  return made
+}
+function icon(name) {
+  const make = tag => document.createElementNS('http://www.w3.org/2000/svg', tag)
+  const svg = make('svg'), use = make('use')
+  svg.setAttribute('class', 'ico')
+  svg.setAttribute('aria-hidden', 'true')
+  use.setAttribute('href', '#i-' + name)
+  svg.append(use)
+  return svg
+}
+function badges(name) {
+  if (!HEAVY.includes(name)) return [element('span', 'pts', '10点')]
+  return [element('span', 'pts heavy', '20点'), element('span', 'oral', '口述あり')]
+}
+// 空欄が問われた年度。問われ方を選んだときは、その問われ方の年度だけ
+function askedYears([, , ...groups], kind) {
+  const chosen = kind ? groups[Object.keys(KINDS).indexOf(kind)] : groups.flat()
+  return [...new Set(chosen)].sort()
+}
+const shortYear = code => code[0] + Number(code.slice(1))
+function chineseNumber(text) {   // '四十二' → 42
+  let total = 0, digit = 0
+  for (const c of text) {
+    const unit = { 十: 10, 百: 100, 千: 1000 }[c]
+    if (unit) { total += (digit || 1) * unit; digit = 0 }
+    else digit = '一二三四五六七八九'.indexOf(c) + 1
+  }
+  return total + digit
+}
+const shortArticle = label => label.replace(/[一二三四五六七八九十百千]+/g, chineseNumber).replace(/第|条/g, '')
+// 科目の法律そのものは科目の略称で、施行規則などはその後ろを足して書く
+const lawName = (subject, article) => article.law.startsWith(subject.law) ? subject.name + article.law.slice(subject.law.length) : article.law
+const starId = (subject, article) => [subject.name, article.law, article.article].join('/')
+
+// ----- 海図 -----
+
+function drawChart() {
+  const chart = $('#seaChart'), rest = kaiji.subjects.map(s => s.name).filter(name => !portNames().includes(name))
+  const waters = rest.length ? [...SEAS, ['そのほか', 'base', Object.fromEntries(rest.map(name => [name, '']))]] : SEAS
+  let total = 0
+  chart.replaceChildren(...waters.map(([title, tone, ports]) => {
+    const water = element('section', 'waters ' + tone), head = element('h4'), grid = element('div', 'ports')
+    head.append(icon(tone), title)
+    for (const name of Object.keys(ports)) {
+      const subject = subjectOf(name)
+      if (!subject) continue
+      const words = subject.articles.reduce((sum, a) => sum + a.rows.reduce((n, row) => n + row[3].length, 0), 0)
+      const port = element('button', 'port'), meta = element('span', 'badges'), count = element('span', 'portCount', '空欄' + words)
+      total += words
+      port.dataset.subject = name
+      meta.append(...badges(name))
+      count.append(element('b', 'portStar'))
+      port.append(element('span', 'portName', name), meta, count)
+      grid.append(port)
+    }
+    water.append(head, grid)
+    return water
+  }))
+  $('#seaTotal').textContent = total.toLocaleString('ja-JP')
+}
+function paintChart() {
+  for (const port of all('.port', seaHome)) {
+    const count = [...seaFavs].filter(id => id.startsWith(port.dataset.subject + '/')).length
+    $('.portStar', port).textContent = count ? '★' + count : ''
+  }
+  seaResume.hidden = !subjectOf(seaView.subject)
+  seaResume.textContent = 'つづきから　' + seaView.subject + '　›'
+}
+function showHome() {
+  window.speechSynthesis?.cancel()
+  seaHome.hidden = false
+  seaSubject.hidden = true
+  paintChart()
+  paintVoyage()
+  drillPanel.scrollTop = 0
+}
+
+// ----- 科目 -----
+
+function pressChips() {
+  all('[data-kind]', seaSubject).forEach(chip => chip.setAttribute('aria-pressed', chip.dataset.kind === seaKind))
+  all('[data-type]', seaSubject).forEach(chip => chip.setAttribute('aria-pressed', chip.dataset.type === seaType))
+}
+function openSubject(name) {
+  window.speechSynthesis?.cancel()
+  kaijiSubject.value = name
+  seaView.subject = name
+  keepView()
+  seaHome.hidden = true
+  seaSubject.hidden = false
+  seaIndex.open = seaWords.open = false
+  const oral = HEAVY.includes(name)   // 口述のない科目では「口述」を選べない
+  $('[data-kind=o]', seaSubject).disabled = !oral
+  if (!oral && seaKind === 'o') seaKind = ''
+  pressChips()
+  $('#seaBadges').replaceChildren(...badges(name))
+  $('#seaAbout').textContent = SEAS.find(([, , ports]) => name in ports)?.[2][name] || ''
+  seaWords.hidden = !OLD_LAWS[name]
+  $('dl', seaWords).replaceChildren(...[...OLD_LAWS[name] || [], ...OLD_WORDS].flatMap(([word, meaning]) => [element('dt', '', word), element('dd', '', meaning)]))
+  const names = [...kaijiSubject.options].map(option => option.value)
+  const next = names[(names.indexOf(name) + 1) % names.length]
+  $('#seaNext').textContent = '次の科目：' + next + '　›'
+  $('#seaNext').dataset.subject = next
+  if (seaStars.getAttribute('aria-pressed') === 'true') drawnKaiji = null
+  renderKaiji()
+  drillPanel.scrollTop = 0
+}
+function kaijiBlank(text, blank) {
+  const hole = element('span', blank[2].length ? 'blank' : 'blank other', text)   // 穴埋めで出ていない語は下線を点線にする
+  hole.tabIndex = 0
+  hole.setAttribute('role', 'button')
+  hole.setAttribute('aria-label', '空欄')
+  hole.dataset.en = kaiji.english[text] || ''
+  hole.dataset.years = askedYears(blank, seaKind).map(shortYear).join('・')
+  hole.dataset.asked = Object.values(KINDS).map((name, i) => blank[i + 2].length ? name + blank[i + 2].map(shortYear).join('・') : '')
+    .filter(Boolean).join('／')
+  return hole
+}
+function kaijiArticle(subject, article, wanted) {
+  const box = element('div', 'law kaiji'), head = element('div', 'artHead'), star = element('button', 'seaStar')
+  box.dataset.id = starId(subject, article)
+  star.setAttribute('aria-label', 'この条に☆を付ける')
+  head.append(element('h4', '', lawName(subject, article) + ' ' + article.label + article.caption), star)
+  box.append(head)
+  paintSeaStar(box)
+  const modern = []
+  for (const [label, depth, text, blanks] of article.rows) {
+    // 表の行は、原文の改行と区切りをそのまま見せる
+    const names = [depth ? 'item depth' + depth : '', /[\t\n]/.test(text) ? 'wide' : ''].filter(Boolean).join(' ')
+    const line = element('p', names), read = element('span', 'read')
+    read.append(element('b', '', label))
+    let done = 0
+    for (const blank of blanks.filter(b => wanted(b, text.slice(b[0], b[1])))) {
+      const [from, to] = blank
+      read.append(text.slice(done, from), kaijiBlank(text.slice(from, to), blank))
+      done = to
+    }
+    read.append(text.slice(done))
+    line.append(read)
+    box.append(line)
+    if (kaiji.plain[text]) {
+      const item = element('li', depth ? 'depth' + depth : '')
+      item.append(element('b', '', label), kaiji.plain[text])
+      modern.push(item)
+    }
+  }
+  const tools = element('div', 'artTools')
+  tools.append(element('span', 'artCount'), element('button', 'openHere'))
+  box.append(tools)
+  if (modern.length) {
+    const plain = element('details', 'plain'), list = element('ul')
+    list.append(...modern)
+    plain.append(element('summary', '', '現代語で読む（答えも見えます）'), list)
+    box.append(plain)
+  }
+  paintArticle(box)
+  return box
+}
+function drawIndex(subject, chosen) {
+  const list = $('div', seaIndex)
+  list.replaceChildren()
+  let current = ''
+  chosen.forEach((article, i) => {
+    const law = lawName(subject, article)
+    if (law !== current) list.append(element('b', '', current = law))
+    const jump = element('button', seaFavs.has(starId(subject, article)) ? 'marked' : '', shortArticle(article.label))
+    jump.dataset.i = i
+    list.append(jump)
+  })
+}
+function renderKaiji() {
+  const favOnly = seaStars.getAttribute('aria-pressed') === 'true'
+  const key = [kaijiSubject.value, seaKind, seaType, kaijiYear.value, kaijiTimes.value, favOnly].join()
+  if (key !== drawnKaiji) {
+    drawnKaiji = key
+    const subject = subjectOf(kaijiSubject.value)
+    const wanted = (blank, word) => {
+      const years = askedYears(blank, seaKind)
+      return years.length >= Number(kaijiTimes.value) && (!kaijiYear.value || years.includes(kaijiYear.value)) && (!seaType || wordType(word) === seaType)
+    }
+    const chosen = subject.articles.filter(article => (!favOnly || seaFavs.has(starId(subject, article)))
+      && article.rows.some(row => row[3].some(b => wanted(b, row[2].slice(b[0], b[1])))))
+    kaijiList.replaceChildren(...chosen.map(article => kaijiArticle(subject, article, wanted)))
+    drawIndex(subject, chosen)
+  }
+  seaIndex.hidden = !kaijiList.children.length
+  countBlanks(kaijiList, seaStars.getAttribute('aria-pressed') === 'true'
+    ? 'この条件の☆の条はありません。条の右上の☆を押すと、印が付きます。'
+    : 'この条件で問われた語はありません。問われ方、語の種類、年度、回数のどれかを変えてください。', $('#seaCount'))
+  paintVoyage()
+}
+function paintSeaStar(box) {
+  const on = seaFavs.has(box.dataset.id), star = $('.seaStar', box)
+  star.textContent = on ? '★' : '☆'
+  star.setAttribute('aria-pressed', on)
+}
+function paintArticle(box) {
+  const holes = all('.blank', box), open = holes.filter(hole => hole.classList.contains('open')).length
+  $('.artCount', box).textContent = open + ' / ' + holes.length
+  $('.openHere', box).textContent = open === holes.length ? 'この条を隠す' : 'この条を全部開く'
+  box.classList.toggle('done', open === holes.length)
+}
+// 開いた割合を、上の帯の船の位置で示す
+function paintVoyage() {
+  const holes = all('.blank', kaijiList), open = holes.filter(hole => hole.classList.contains('open')).length
+  voyage.hidden = drillMode !== 'kaiji' || seaSubject.hidden || !holes.length
+  voyage.style.setProperty('--sailed', holes.length ? open / holes.length : 0)
+  $('#seaDone').textContent = !holes.length ? ''
+    : open === holes.length ? '入港です。この条件の' + holes.length + 'か所を、すべて開きました。'
+    : 'この条件の' + holes.length + 'か所のうち、' + open + 'か所を開きました。'
+}
+function paintSound() {
+  seaSound.setAttribute('aria-pressed', seaView.sound !== false)
+}
+
+seaHome.addEventListener('click', event => {
+  const port = event.target.closest('.port')
+  if (port) openSubject(port.dataset.subject)
+})
+seaResume.onclick = () => openSubject(seaView.subject)
+$('#seaBack').onclick = $('#seaTop').onclick = showHome
+$('#seaNext').onclick = event => openSubject(event.currentTarget.dataset.subject)
+kaijiSubject.onchange = () => openSubject(kaijiSubject.value)
+for (const select of [kaijiYear, kaijiTimes]) select.onchange = () => { renderKaiji(); drillPanel.scrollTop = 0 }
+all('[data-kind], [data-type]', seaSubject).forEach(chip => chip.onclick = () => {
+  if ('kind' in chip.dataset) seaKind = chip.dataset.kind
+  else seaType = chip.dataset.type
+  pressChips()
+  renderKaiji()
+})
+seaStars.onclick = () => {
+  seaStars.setAttribute('aria-pressed', seaStars.getAttribute('aria-pressed') !== 'true')
+  renderKaiji()
+}
+seaSound.onclick = () => {
+  seaView.sound = seaView.sound === false
+  keepView()
+  paintSound()
+  if (!seaView.sound) window.speechSynthesis?.cancel()
+}
+seaIndex.addEventListener('click', event => {
+  const jump = event.target.closest('button')
+  if (!jump) return
+  seaIndex.open = false
+  kaijiList.children[jump.dataset.i].scrollIntoView({ block: 'start' })
+})
+kaijiList.addEventListener('click', event => {
+  const star = event.target.closest('.seaStar'), whole = event.target.closest('.openHere')
+  if (!star && !whole) return
+  const box = event.target.closest('.kaiji')
+  if (star) {
+    seaFavs.has(box.dataset.id) ? seaFavs.delete(box.dataset.id) : seaFavs.add(box.dataset.id)
+    save('mp-kaiji-stars', JSON.stringify([...seaFavs]))
+    paintSeaStar(box)
+    $('div', seaIndex).querySelectorAll('button')[[...kaijiList.children].indexOf(box)].classList.toggle('marked', seaFavs.has(box.dataset.id))
+  } else if (all('.blank', box).every(hole => hole.classList.contains('open'))) coverAll(box)
+  else all('.blank', box).forEach(uncover)
+  paintArticle(box)
+  paintVoyage()
+})
+
+function setDrillMode(mode) {
+  drillMode = mode
+  window.speechSynthesis?.cancel()
+  drillPanel.classList.toggle('sea', mode === 'kaiji')
+  all('[data-mode]', drillPanel).forEach(button => button.setAttribute('aria-pressed', button.dataset.mode === mode))
+  all('[data-for]', drillPanel).forEach(part => { part.hidden = part.dataset.for !== mode })
+}
+all('[data-mode]', drillPanel).forEach(button => button.onclick = () => {
+  setDrillMode(button.dataset.mode)
+  renderDrill()
+  drillPanel.scrollTop = 0
+})
+
+function speak(text) {
+  const synth = window.speechSynthesis
+  if (!synth) return
+  synth.cancel()
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = 'en-GB'
+  utterance.rate = 0.9
+  synth.speak(utterance)
+}
+function uncover(hole) {
+  hole.classList.add('open')
+  hole.removeAttribute('aria-label')
+}
+function openBlank(hole) {
+  const text = hole.dataset.en ?? english[hole.textContent]
+  const sea = hole.closest('.kaiji')
+  uncover(hole)
+  if (!hole.dataset.noted) {
+    hole.dataset.noted = 'yes'
+    if (hole.dataset.asked) hole.after(element('span', 'asked', hole.dataset.asked))
+    if (text) {
+      const gloss = document.createElement('span')
+      gloss.className = 'gloss'
+      gloss.lang = 'en-GB'
+      gloss.textContent = text
+      hole.after(gloss)
+    }
+  }
+  if (text && (!sea || seaView.sound !== false)) speak(text)
+  if (sea) {
+    paintArticle(sea)
+    paintVoyage()
+  }
+}
+function coverAll(root) {
+  window.speechSynthesis?.cancel()
+  all('.gloss, .asked', root).forEach(note => note.remove())
+  all('.blank.open', root).forEach(hole => {
+    hole.classList.remove('open')
+    delete hole.dataset.noted
+    hole.setAttribute('aria-label', '空欄')
+  })
+}
+for (const list of [drillList, kaijiList]) {
+  list.addEventListener('click', event => {
+    const hole = event.target.closest('.blank')
+    if (hole) openBlank(hole)
+  })
+  list.addEventListener('keydown', event => {
+    if (!event.target.matches('.blank') || event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    openBlank(event.target)
+  })
+}
+drillScope.onchange = () => { renderDrill(); drillPanel.scrollTop = 0 }
+$('#drillHide').onclick = () => coverAll(drillList)
+$('#seaHide').onclick = () => {
+  coverAll(kaijiList)
+  all('.kaiji', kaijiList).forEach(paintArticle)
+  paintVoyage()
+}
+drillPanel.addEventListener('close', () => window.speechSynthesis?.cancel())
+
 // 上へ戻り始めたときだけ、目次のボタンを下に出す
 const float = $('#float')
 let lastY = scrollY, floatTimer
@@ -476,11 +1008,12 @@ $('#export').onclick = () => {
   all('[data-year]').forEach(memo => { if (memo.value) years[memo.dataset.year] = memo.value })
   const now = new Date(), day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'yobishiken', saved: day, stars: [...stars], years }, null, 1)], { type: 'application/json' }))
+  link.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'yobishiken', saved: day, stars: [...stars], years, kaijiStars: [...seaFavs] }, null, 1)], { type: 'application/json' }))
   link.download = 'minpo-kiroku-' + day + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 60000)
   backupStatus.textContent = '☆' + stars.size + '件と、メモ' + Object.keys(years).length + '年分を書き出しました。'
+    + (seaFavs.size ? '海事代理士の☆' + seaFavs.size + '件も入っています。' : '')
 }
 $('#import').onclick = () => $('#importFile').click()
 $('#importFile').onchange = async event => {
@@ -503,11 +1036,21 @@ $('#importFile').onchange = async event => {
     ok = save('mp-year-' + memo.dataset.year, memo.value) && ok
     memos++
   }
+  // 海事代理士の☆は、前の版の控えには入っていない
+  const sailed = (Array.isArray(data.kaijiStars) ? data.kaijiStars : []).filter(id => typeof id === 'string' && !seaFavs.has(id))
+  sailed.forEach(id => seaFavs.add(id))
+  if (sailed.length) {
+    ok = save('mp-kaiji-stars', JSON.stringify([...seaFavs])) && ok
+    drawnKaiji = null   // 次に開いたときに並べ直し、加わった☆を「☆の条」と索引に出す
+  }
+  all('.kaiji', kaijiList).forEach(paintSeaStar)
+  if (kaiji) paintChart()
   cards.forEach(paintStar)
   filter()
+  const news = (added.length || memos ? '☆' + added.length + '件と、メモ' + memos + '年分を加えました。' : '')
+    + (sailed.length ? '海事代理士の☆' + sailed.length + '件を加えました。' : '')
   backupStatus.textContent = !ok ? '読み込みましたが、このブラウザには保存できませんでした。'
-    : added.length || memos ? '☆' + added.length + '件と、メモ' + memos + '年分を加えました。'
-    : '今の記録にすべて含まれていたので、変更はありません。'
+    : news || '今の記録にすべて含まれていたので、変更はありません。'
 }
 
 // ---------- 続きから ----------
@@ -601,3 +1144,10 @@ if (asked) { q.value = asked; findBox.hidden = false }
 $('#toReader').hidden = embedded || location.protocol === 'file:'
 
 filter()
+
+// 「?drill=kaiji」「?drill=minpo」を付けて開くと、その試験の穴埋めから始まる
+const askedDrill = new URLSearchParams(location.search).get('drill')
+if (askedDrill === 'kaiji' || askedDrill === 'minpo') {
+  setDrillMode(askedDrill)
+  openDialog(drillPanel)
+}

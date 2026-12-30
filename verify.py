@@ -140,6 +140,55 @@ def check_page(page, cards):
     check('{{' not in page, 'index.html', '差込み位置が残っている')
 
 
+def check_english(cards):
+    english = build.load_english()
+    phrases = {p for card in cards for p in card.get('marks', [])}
+    for phrase in sorted(phrases - set(english)):
+        check(False, 'english.json', f'marks の英語がない: {phrase}')
+    for phrase in sorted(set(english) - phrases):
+        check(False, 'english.json', f'どのカードの marks にもない文言: {phrase}')
+    for phrase, text in english.items():
+        check(text.strip() and text.isascii(), 'english.json', f'英語は空にせず、半角の文字で書く: {phrase}')
+
+
+def check_kaiji():
+    """海事代理士の条文穴埋め（kaiji.json と kaiji-english.json）。条文の中身は kaiji-dairishi 側で確かめる。"""
+    data, english = build.load_kaiji(), build.load_kaiji_english()
+    words, total = set(), 0
+    plain, old = build.load_kaiji_plain(), set()
+    for subject in data['subjects']:
+        check(subject['articles'], 'kaiji.json', f'条文がない科目: {subject["name"]}')
+        for article in subject['articles']:
+            where = f'kaiji.json {article["law"]} {article["label"]}'
+            found = 0
+            for label, depth, text, blanks in article['rows']:
+                if re.search('[ァ-ヶ]', text) and article['law'] in ('船舶法', '船舶法施行細則', '船舶安全法'):
+                    old.add(text)
+                done = 0
+                for start, end, *asked in blanks:          # asked は 穴埋め・○×・口述 の年度の一覧
+                    check(done <= start < end <= len(text), where, f'空欄の位置がおかしい: {start}-{end}')
+                    check(len(asked) == 3 and any(asked), where, f'問われ方の形がおかしい: {asked}')
+                    check(all(re.fullmatch(r'H29|H30|R0[1-9]', y) for years in asked for y in years), where, f'出題年度がおかしい: {asked}')
+                    words.add(text[start:end])
+                    done = end
+                    found += 1
+            check(found, where, '空欄がない')
+            total += found
+    for word in sorted(words - set(english)):
+        check(False, 'kaiji-english.json', f'空欄の英語がない: {word}')
+    for word in sorted(set(english) - words):
+        check(False, 'kaiji-english.json', f'どの空欄にもない文言: {word}')
+    for text in sorted(old - set(plain)):
+        check(False, 'kaiji-plain.json', f'文語の行の現代語がない: {text[:40]}')
+    for text in sorted(set(plain) - old):
+        check(False, 'kaiji-plain.json', f'どの条文にもない行: {text[:40]}')
+    for text, modern in plain.items():
+        check(modern.strip(), 'kaiji-plain.json', f'現代語が空: {text[:40]}')
+    for word, text in english.items():
+        check(text.strip() and text.isascii(), 'kaiji-english.json', f'英語は空にせず、半角の文字で書く: {word}')
+    return total
+
+
 def main():
     cards, laws, years = build.load_cards(), build.load_laws(), build.load_years()
     ids = {c.get('id') for c in cards}
@@ -148,6 +197,8 @@ def main():
         check_card(card, laws, ids)
     check_order(cards)
     check_years(years, ids)
+    check_english(cards)
+    blanks = check_kaiji()
     try:
         fresh = build.build()
     except (ValueError, KeyError, AttributeError) as error:
@@ -164,7 +215,7 @@ def main():
         print('\n'.join(problems))
         print(f'\n{len(problems)}件の問題がある')
         sys.exit(1)
-    print(f'OK: カード{len(cards)}件、条文{len(laws)}条、年度別{len(years)}年分')
+    print(f'OK: カード{len(cards)}件、条文{len(laws)}条、年度別{len(years)}年分、海事代理士の空欄{blanks}か所')
 
 
 if __name__ == '__main__':
