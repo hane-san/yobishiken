@@ -1,11 +1,11 @@
 ---
 name: verify
-description: 民法カードと画面の変更を、実際に動かして確かめる手順。cards.json・laws.json・years.txt・page.html・style.css・app.js・build.py を変えたあと、コミットの前、「動作確認して」「スマホで見て」「スクショ見せて」と言われたときに使う。
+description: 民法カードと画面の変更を、実際に動かして確かめる手順。cards.json・laws.json・years.txt・page.html・style.css・app.js・build.py・reader/ を変えたあと、コミットの前、「動作確認して」「スマホで見て」「スクショ見せて」と言われたときに使う。
 ---
 
 # 動かして確かめる
 
-検査が通ることと、正しく使えることは別である。変えた所を、利用者と同じ形（スマートフォンの幅で、カードを一枚だけ開いて）で見るところまで行う。
+検査が通ることと、正しく使えることは別である。変えた所を、利用者と同じ形（スマートフォンの幅で、カードを一枚だけ開いて）で見るところまで行う。どこまで手間をかけるかは、`CLAUDE.md` の「手間のかけ方」で決める。
 
 まず `python3 build.py` で `index.html` を作り直し、`python3 verify.py` を通す。そのあと、変えたものに合う確かめ方を選ぶ。
 
@@ -14,7 +14,8 @@ description: 民法カードと画面の変更を、実際に動かして確か�
 |カードの文章|下の「一枚を撮る」で実物を見る。`card.py show` で初めから読み直し、前後のカードを知らない人に通じるかを確かめる|
 |根拠の条文、判例|`card.py law` の原文、`hanrei.py <id>` の裁判要旨と、書いた文を一つずつ照らす。`verify.py` は法解釈の誤りを見つけない|
 |収録する条文|`python3 law.py check`（今の e-Gov と同じか）|
-|画面、動き、組み方|`node ui-test.cjs`（22項目を3つの幅で、約1分）。見た目は `node ui-test.cjs shots <フォルダ>` の9枚を目で見る。直した動きの検査がなければ、`ui-test.cjs` に足す|
+|画面、動き、組み方|途中は `node ui-test.cjs chromium 検索` のように、名前で選んだ項目だけ。最後に `node ui-test.cjs` を一度（31項目を3つの幅で、1分ほど）。見た目は `node ui-test.cjs shots <フォルダ>` の画像から、変えた画面を目で見る。直した動きの検査がなければ、`ui-test.cjs` に足す|
+|PDFを読む画面 `reader/`|途中は `node ui-test.cjs chromium PDF`。最後は上と同じ|
 
 ## 一枚を撮る
 
@@ -43,7 +44,7 @@ const { createServer } = require('node:http'), fs = require('node:fs')
 
 - 幅320px、暗い画面、一番長いカード、条文を何段も開いた状態
 - 検索（0件になる語、`#025` の形、全角と半角）、「暗記」中の操作、途中での再読込み
-- 前の版で付けた☆とメモが、新しい版でも読めるか（`mp-stars`、`mp-year-年名`、`mp-position-v2`）
+- 前の版で付けた☆とメモが、新しい版でも読めるか（`mp-stars`、`mp-year-年名`、`mp-position-v2`、PDFの `pdf-reader-v1`）
 
 ## 報告
 
