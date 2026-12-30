@@ -19,7 +19,7 @@
 |カードの HTML の組み方、章の名前|`build.py`|
 |PDFを読む画面|`reader/`（本体は `reader.js`、カードとのつなぎは `cards.js`。構成と今後の計画は `reader/README.md`）|
 
-`index.html` と `reader/card-laws.js` は生成物。直接直さない。`index.html` は2.5MB あるので、読みもしない。項目ごとの詳しい基準は `SPEC.md` にある。カードを書く前、データの形を変える前に読む。
+`index.html` と `reader/card-laws.js` は生成物。直接直さない。`index.html` は3MB あるので、読みもしない。項目ごとの詳しい基準は `SPEC.md` にある。カードを書く前、データの形を変える前に読む。
 
 ## コマンド
 
@@ -45,7 +45,7 @@ node ui-test.cjs shots <フォルダ>  # 各画面の画像を保存
 ## 守ること
 
 - **カードの `id` を変えない、使い回さない。** 利用者の☆と「続きから」が id で保存されている。並べ替えるときは配列の順だけを動かす。
-- **`localStorage` のキーと値の形を変えない**（`mp-stars`、`mp-year-年名`、`mp-position-v2`、PDFの `pdf-reader-v1`）。変えると、保存済みの☆、メモ、読んだ位置が読めなくなる。
+- **`localStorage` のキーと値の形を変えない**（`mp-stars`、`mp-year-年名`、`mp-position-v2`、`mp-kaiji-stars`、`mp-kaiji-view`、PDFの `pdf-reader-v1`）。変えると、保存済みの☆、メモ、読んだ位置が読めなくなる。
 - **条文を記憶で書かない。** `card.py law` で原文を見る。未収録の条文は `law.py add` で足す。e-Gov につながらなければ、足さずに報告する。
 - **判例の年月日、事案、結論を推測で書かない。** `hanrei.py` で裁判所の裁判要旨を読んでから書く。大審院の判例など、確かめられないものは書かず、何を確かめられなかったかを報告する。
 - **画面の上端に固定する操作部を置かない。** 狭い画面で本文が隠れるため。

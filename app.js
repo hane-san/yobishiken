@@ -1039,7 +1039,10 @@ $('#importFile').onchange = async event => {
   // 海事代理士の☆は、前の版の控えには入っていない
   const sailed = (Array.isArray(data.kaijiStars) ? data.kaijiStars : []).filter(id => typeof id === 'string' && !seaFavs.has(id))
   sailed.forEach(id => seaFavs.add(id))
-  if (sailed.length) ok = save('mp-kaiji-stars', JSON.stringify([...seaFavs])) && ok
+  if (sailed.length) {
+    ok = save('mp-kaiji-stars', JSON.stringify([...seaFavs])) && ok
+    drawnKaiji = null   // 次に開いたときに並べ直し、加わった☆を「☆の条」と索引に出す
+  }
   all('.kaiji', kaijiList).forEach(paintSeaStar)
   if (kaiji) paintChart()
   cards.forEach(paintStar)

@@ -675,6 +675,22 @@ test('海事代理士：☆は控えに入り、別の端末で読み込める',
   await other.close()
 })
 
+test('海事代理士：☆の条を並べているときに控えを読み込むと、加わった☆の条も並ぶ', async page => {
+  await openSubject(page)
+  await page.locator('#kaijiList .seaStar').first().click()
+  await page.click('#seaStars')
+  assert.equal(await page.locator('#kaijiList .kaiji').count(), 1)
+  await page.click('#drill [data-close]')
+  await page.click('header [data-open=guide]')
+  const saved = { app: 'yobishiken', stars: [], years: {}, kaijiStars: ['船舶法/船舶法/4', '船舶法/船舶法/5'] }
+  await page.setInputFiles('#importFile', { name: 'kiroku.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)) })
+  await page.waitForFunction(() => /海事代理士の☆2件を加えました/.test(document.querySelector('#backupStatus').textContent))
+  await page.click('#guide [data-close]')
+  await openDrill(page)
+  assert.equal(await page.locator('#kaijiList .kaiji').count(), 3)
+  assert.equal(await page.locator('#seaIndex .marked').count(), 3)
+})
+
 test('海事代理士：押す場所は、指で押せる大きさがある', async page => {
   const small = () => page.evaluate(() => [...document.querySelectorAll('#drill button, #drill summary, #drill select')]
     .filter(b => b.checkVisibility() && !b.matches('.ref'))
