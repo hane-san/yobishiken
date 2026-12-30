@@ -157,6 +157,9 @@ def main():
         index = build.ROOT / 'index.html'
         check(index.exists() and index.read_text(encoding='utf8') == fresh,
               'index.html', 'ソースより古い。python3 build.py を実行する')
+        listed = build.ROOT / 'reader/card-laws.js'
+        check(listed.exists() and listed.read_text(encoding='utf8') == build.card_laws(cards),
+              'reader/card-laws.js', 'cards.json より古い。python3 build.py を実行する')
     if problems:
         print('\n'.join(problems))
         print(f'\n{len(problems)}件の問題がある')

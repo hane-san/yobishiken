@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDFを読む</title>
+<meta name="theme-color" content="#17524b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PDFを読む">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="reader.css">
+
+<main id="home">
+  <div>
+    <h1>PDFを読む</h1>
+    <p>PDFを選び、画面を横にして、下へスクロールしてください。</p>
+    <p id="message" role="status" hidden></p>
+    <p id="last" class="small" hidden></p>
+    <p class="small">読んでいる間は何も表示しません。画面を軽くたたくと、頁を移動する帯が出ます。</p>
+    <p class="small">選んだファイルは、端末の外へ送りません。</p>
+    <p class="small" id="install" hidden>この画面をホーム画面に追加し、そこから開くと、ブラウザの帯も消えます。</p>
+    <a class="small" id="toApp" href="../">← 要件カードへ</a>
+  </div>
+  <label class="open"><b id="openText">PDFを開く</b><input id="file" type="file" accept="application/pdf,.pdf" aria-label="PDFを開く"></label>
+</main>
+
+<div id="pages" hidden></div>
+
+<div id="bar" hidden>
+  <p id="lack" hidden>このPDFには書体が入っていないため、出ない文字があります。</p>
+  <div id="extra" hidden></div>
+  <span id="number"></span>
+  <input id="seek" type="range" min="1" value="1" aria-label="頁を移動する">
+  <label><input id="trim" type="checkbox" checked>余白を切る</label>
+  <button id="other">別のPDF</button>
+  <button id="close">閉じる</button>
+</div>
+
+<script type="module">
+import { createReader } from './reader.js'
+import { linkCards } from './cards.js'   // 要件カードとのつなぎ。外すと、PDFを読むだけのアプリになる
+
+linkCards(createReader({ library: './pdfjs/', storageKey: 'pdf-reader-v1' }))
+</script>
+</html>
