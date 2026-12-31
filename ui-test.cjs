@@ -132,6 +132,73 @@ test('カード：開く、根拠の条文へ移動、要件に戻る、次へ�
   assert.equal(await inView(page, '#n201'), true)
 })
 
+// カードを top の高さに置いてから開き、1コマごとの、カードの上端と書き出しの位置を返す
+const openAt = (page, id, top) => page.evaluate(async ([id, top]) => {
+  const card = document.getElementById(id), frames = [], start = performance.now()
+  scrollBy(0, card.getBoundingClientRect().top - top)
+  await new Promise(resolve => setTimeout(resolve, 300))
+  card.querySelector('.qa>summary').click()
+  while (performance.now() - start < 1800) {
+    await new Promise(requestAnimationFrame)
+    frames.push([card.getBoundingClientRect().top, card.querySelector('.claim').getBoundingClientRect().bottom])
+  }
+  return frames
+}, [id, top])
+
+test('開く動き：画面を動かさず、書き出しが見えないときだけ静かに送る', async page => {
+  for (const [id, top] of [['n10', 40], ['n25', 300]]) {
+    const frames = await openAt(page, id, top)
+    assert.ok(frames.every(([y]) => Math.abs(y - frames[0][0]) <= 1), `${id} が ${frames[0][0]} から ${frames.at(-1)[0]} へ動いた`)
+  }
+  const frames = await openAt(page, 'n30', 660), [top, bottom] = frames.at(-1)
+  assert.ok(top >= 0 && bottom <= 740, `上端 ${top}、書き出しの下端 ${bottom}`)
+  assert.ok(frames.every(([y], i) => !i || y <= frames[i - 1][0] + 1), '行き過ぎて戻っている')
+})
+
+test('開く動き：開いても、読んでいる文の位置が変わらない', async page => {
+  for (const blind of [false, true]) {
+    if (blind) await page.click('#blind')
+    const moved = await page.evaluate(() => {
+      const places = card => ['.no', '.scene', '.aim', '.cue'].map(part => card.querySelector(part).getBoundingClientRect().top - card.getBoundingClientRect().top)
+      const before = cards.map(places)
+      cards.forEach(card => card.querySelector('.qa').open = true)
+      return cards.filter((card, i) => places(card).some((y, k) => Math.abs(y - before[i][k]) > .5)).map(card => card.id)
+    })
+    assert.deepEqual(moved, [], blind ? '暗記中' : 'ふだん')
+  }
+})
+
+test('左手：よく使う操作が、画面の左下にある', async page => {
+  const low = async selector => {
+    const box = await page.locator(selector).boundingBox(), { width, height } = page.viewportSize()
+    assert.ok(box.x < width / 3 && box.y > height / 2, `${selector} ${JSON.stringify(box)}`)
+    assert.ok(box.height >= 44, selector)
+  }
+  for (const id of ['toc', 'years', 'guide', 'drill']) {
+    await page.locator(`[data-open=${id}]`).first().click()
+    await low(`#${id} [data-close]`)
+    await page.locator('#' + id).evaluate(el => el.scrollTop = el.scrollHeight)
+    await low(`#${id} [data-close]`)
+    await page.click(`#${id} [data-close]`)
+  }
+  // 条が一つも並ばないときも、帯は下に付いたまま
+  await page.evaluate(() => { setDrillMode('kaiji'); openDialog(drillPanel); openSubject('造船法') })
+  await page.click('#seaStars')
+  const bar = await page.locator('#drill .bar').boundingBox()
+  assert.ok(Math.abs(bar.y + bar.height - page.viewportSize().height) <= 1, `帯の下端 ${bar.y + bar.height}`)
+  await page.click('#drill [data-close]')
+  await page.evaluate(() => scrollTo(0, 3000))
+  await settle(page)
+  await page.evaluate(() => scrollTo(0, 2900))
+  await page.waitForSelector('#float.on')
+  await low('#float')
+  assert.ok(await page.evaluate(() => {
+    const left = part => document.querySelector('#n1 .actions ' + part).getBoundingClientRect().left
+    document.querySelector('#n1 .qa').open = true
+    return left('.next') < left('.contents') && left('.contents') < left('.fold')
+  }))
+})
+
 test('条文：根拠の語句のすべてに、移動先の条文で印が付く', async page => {
   const missing = await page.evaluate(() => {
     for (const card of cards) fillLaws(card)
@@ -282,6 +349,118 @@ test('☆：付ける、絞り込む、開き直しても残る', async page => 
   assert.equal(await page.locator('#fav').getAttribute('aria-pressed'), 'false')
 })
 
+// 時計を2026年12月31日で止める。長押しの2秒は、runFor で進めた分だけ過ぎる
+const newYearsEve = async page => {
+  await page.clock.install({ time: new Date('2026-12-31T20:00:00') })
+  await page.reload()
+  await page.clock.pauseAt(new Date('2026-12-31T21:00:00'))
+}
+const pressOn = async (page, selector, time) => {
+  await page.locator(selector).scrollIntoViewIfNeeded()
+  await settle(page)
+  await page.clock.runFor(300)
+  const box = await page.locator(selector).boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.clock.runFor(time)
+}
+const starOf = (page, id) => page.locator(`#${id} .star`).evaluate(star => star.textContent + star.dataset.day)
+const kept = (page, key) => page.evaluate(key => JSON.parse(localStorage.getItem(key)), key)
+
+test('☆の長押し：2秒で付き、日付が残る。もう一度で外れる', async page => {
+  await newYearsEve(page)
+  await pressOn(page, '#n1 .scene', 1900)
+  assert.equal(await starOf(page, 'n1'), '☆')
+  await page.clock.runFor(200)
+  assert.equal(await starOf(page, 'n1'), '★12/31')
+  assert.equal(await page.locator('#notice').innerText(), '★ 12/31')
+  assert.equal(await page.locator('#n1 .star').evaluate(star => getComputedStyle(star, ':before').height), '44px', '日付が折り返している')
+  await page.mouse.up()
+  assert.equal(await page.locator('#n1 .qa').getAttribute('open'), null, '指を離したときにカードが開いた')
+  assert.deepEqual(await kept(page, 'mp-stars'), ['n1'])
+  assert.deepEqual(await kept(page, 'mp-star-dates'), { n1: '2026-12-31' })
+  await page.click('#n1 .qa>summary')
+  assert.equal(await page.locator('#n1 .qa').getAttribute('open'), '', '長押しの次に押しても開かない')
+
+  // 開いたカードの中のボタンの上でも、ボタンは働かず、☆だけが変わる
+  await pressOn(page, '#n1 .jump >> nth=0', 2100)
+  await page.mouse.up()
+  assert.equal(await starOf(page, 'n1'), '☆')
+  assert.equal(await page.locator('#n1 .laws').getAttribute('open'), null)
+  assert.deepEqual(await kept(page, 'mp-star-dates'), {})
+})
+
+test('☆の長押し：途中で離したとき、動かしたときは付かない', async page => {
+  await newYearsEve(page)
+  await pressOn(page, '#n1 .scene', 1500)
+  await page.mouse.up()
+  await page.clock.runFor(1000)
+  assert.equal(await page.locator('#n1 .qa').getAttribute('open'), '', 'ふつうに押したときと同じに開く')
+  await pressOn(page, '#n201 .scene', 1000)
+  await page.mouse.move(60, 400)
+  await page.clock.runFor(1500)
+  await page.mouse.up()
+  assert.equal(await page.locator('.star[aria-pressed=true]').count(), 0)
+  assert.equal(await page.locator('.holding').count(), 0)
+})
+
+test('☆の日付：以前の☆は日付なしで残り、付け直すと今日の日付になる', async page => {
+  await page.evaluate(() => localStorage.setItem('mp-stars', '["n1","n2"]'))
+  await newYearsEve(page)
+  assert.equal(await starOf(page, 'n1'), '★')
+  await page.click('#n201 .star')
+  await page.click('#n1 .star')
+  await page.click('#n1 .star')
+  await page.reload()
+  assert.deepEqual([await starOf(page, 'n1'), await starOf(page, 'n2'), await starOf(page, 'n201')], ['★12/31', '★', '★12/31'])
+  // 壊れた日付があっても、☆は読める
+  await page.evaluate(() => localStorage.setItem('mp-star-dates', '{"n1":5,"n2":"<b>","n201":"2027-01-05"}'))
+  await page.reload()
+  assert.deepEqual([await starOf(page, 'n1'), await starOf(page, 'n2'), await starOf(page, 'n201')], ['★', '★', '★1/5'])
+})
+
+test('☆の日付：控えに入り、以前の控えも読める', async (page, context) => {
+  await newYearsEve(page)
+  await page.click('#n1 .star')
+  const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => document.getElementById('export').click())])
+  const data = JSON.parse(fs.readFileSync(await download.path(), 'utf8'))
+  assert.deepEqual([data.stars, data.starDates], [['n1'], { n1: '2026-12-31' }])
+  const read = async (data, message) => {
+    await page.setInputFiles('#importFile', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) })
+    await page.waitForFunction(text => document.querySelector('#backupStatus').textContent.includes(text), message)
+  }
+  await page.evaluate(() => { localStorage.setItem('mp-stars', '["n2"]'); localStorage.removeItem('mp-star-dates') })
+  await page.reload()
+  await read({ app: 'yobishiken', stars: ['n1'] }, '☆1件')
+  assert.deepEqual([await starOf(page, 'n1'), await starOf(page, 'n2')], ['★', '★'])
+  await read(data, '日付1件')
+  assert.equal(await starOf(page, 'n1'), '★12/31')
+  await read({ ...data, starDates: { n1: '2020-01-01', n25: '2020-01-01' } }, '変更はありません')
+  assert.deepEqual(await kept(page, 'mp-star-dates'), { n1: '2026-12-31' })
+})
+
+test('☆の日付：日付の上を押しても、☆は外れずにカードが開く', async page => {
+  await page.click('#n1 .star')
+  const box = await page.locator('#n1 .star').boundingBox()
+  await page.mouse.click(box.x - 12, box.y + 22)
+  assert.equal(await page.locator('#n1 .star').innerText(), '★')
+  assert.equal(await page.locator('#n1 .qa').getAttribute('open'), '')
+})
+
+test('☆：別の画面で付けた☆を、消さずに引き継ぐ', async (page, context) => {
+  const other = await context.newPage()
+  await other.goto(page.url())
+  await page.click('#n1 .star')
+  await other.waitForFunction(() => document.querySelector('#n1 .star').textContent === '★')
+  await other.click('#n2 .star')
+  await page.waitForFunction(() => document.querySelector('#n2 .star').textContent === '★')
+  // 知らせが届かなかった画面で付けても、ほかの☆を消さない
+  await page.evaluate(() => { localStorage.setItem('mp-stars', '["n1","n2","n5"]') })
+  await page.click('#n201 .star')
+  assert.deepEqual(await kept(page, 'mp-stars'), ['n1', 'n2', 'n5', 'n201'])
+  assert.equal(await page.locator('#n5 .star').innerText(), '★', '読み直した☆が画面に出ていない')
+})
+
 test('目次：課へ移動する。使っていたしぼり込みは外れる', async page => {
   await search(page, '詐欺')
   await page.click('nav [data-open=toc]')
@@ -314,6 +493,33 @@ test('年度別：メモが残り、カードとの間を行き来できる', as
   assert.equal(await page.locator('#years').getAttribute('open'), '')
   await page.reload()
   assert.equal(await page.locator('.year textarea').first().inputValue(), '売買契約に基づく請求')
+})
+
+test('下から出る画面：閉じて開き直しても、カードから戻っても、読んでいた場所のまま', async page => {
+  const at = id => page.locator('#' + id).evaluate(el => Math.round(el.scrollTop))
+  for (const id of ['years', 'guide', 'drill', 'toc']) {
+    await page.locator(`[data-open=${id}]`).first().click()
+    await page.locator('#' + id).evaluate(el => { el.querySelectorAll('details').forEach(d => d.open = true); el.scrollTop = 500 })
+    const before = await at(id)
+    assert.ok(before > 100, id)
+    await page.click(`#${id} [data-close]`)
+    await page.locator(`[data-open=${id}]`).first().click()
+    await settle(page)
+    assert.equal(await at(id), before, id)
+    await page.click(`#${id} [data-close]`)
+  }
+  await page.click('header [data-open=years]')
+  await page.locator('.go').nth(3).scrollIntoViewIfNeeded()
+  const before = await at('years')
+  await page.locator('.go').nth(3).click()
+  await page.click('.back')
+  await settle(page)
+  assert.equal(await at('years'), before, '年度別に戻る')
+  await page.waitForTimeout(300)
+  await page.reload()
+  await page.click('#resume')
+  await settle(page)
+  assert.ok(Math.abs(await at('years') - before) <= 2, `続きから ${before} → ${await at('years')}`)
 })
 
 test('続きから：開き直しても、読んでいたカードと条文に戻る', async page => {
@@ -650,7 +856,7 @@ test('海事代理士：文語の条文には現代語があり、条の索引�
   assert.equal(await jumps.count(), await page.locator('#kaijiList .kaiji').count())
   await jumps.nth(20).click()
   const gap = await page.evaluate(() => document.querySelectorAll('#kaijiList .kaiji')[20].getBoundingClientRect().top - document.querySelector('#drill').getBoundingClientRect().top)
-  assert.ok(gap >= 40 && gap <= 70, String(gap))
+  assert.ok(gap >= 0 && gap <= 30, String(gap))
   await page.selectOption('#kaijiSubject', '海上運送法')
   assert.equal(await page.locator('#seaWords').isVisible(), false)
   assert.equal(await page.locator('#kaijiList .plain').count(), 0)
@@ -927,6 +1133,16 @@ async function shoot(browser, url, dir) {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.click('#n1 .fold')
   await page.evaluate(() => scrollTo(0, 0))
+  await page.click('#n201 .star')
+  await settle(page)
+  const story = await page.locator('#n1 .scene').boundingBox()
+  await page.mouse.move(story.x + 50, story.y + 8)
+  await page.mouse.down()
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: path.join(dir, '03-star-press.png') })
+  await page.waitForTimeout(700)
+  await page.screenshot({ path: path.join(dir, '03-star.png') })
+  await page.mouse.up()
   await page.click('#blind')
   await page.click('#n1 .qa>summary')
   await page.click('#n1 .one')

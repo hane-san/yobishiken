@@ -1,5 +1,5 @@
 // 画面の動き。build.py が index.html の末尾に埋め込む。
-// localStorage のキー（mp-stars、mp-year-年名、mp-position-v2、mp-kaiji-stars、mp-kaiji-view）と値の形は変えない。変えると利用者の記録が失われる。
+// localStorage のキー（mp-stars、mp-star-dates、mp-year-年名、mp-position-v2、mp-kaiji-stars、mp-kaiji-view）と値の形は変えない。変えると利用者の記録が失われる。
 
 const $ = (selector, root = document) => root.querySelector(selector)
 const all = (selector, root = document) => Array.from(root.querySelectorAll(selector))
@@ -31,17 +31,37 @@ function loadJSON(key) {
 
 // ---------- ☆ ----------
 
-const savedStars = loadJSON('mp-stars')
-const stars = new Set(Array.isArray(savedStars) ? savedStars : [])
+const stars = new Set()
+const starDates = new Map()   // ☆を付けた日。mp-stars とは別に持つので、日付のない以前の☆もそのまま使える
 let starWarned = false
 
+function datesIn(data) {   // {"n25":"2026-12-31"} から、日付の形をしたものだけを取り出す
+  return Object.entries(data ?? {}).filter(([, day]) => /^\d{4}-\d\d-\d\d$/.test(day))
+}
+function today() {
+  const now = new Date()
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')
+}
+function starDay(card) {   // '2026-01-05' を '1/5' に直す
+  return starDates.get(card.id)?.split('-').slice(1).map(Number).join('/') || ''
+}
+function readStars() {
+  const saved = loadJSON('mp-stars')
+  if (!Array.isArray(saved) || starWarned) return   // 保存できない端末では、画面に出ている☆を残す
+  stars.clear()
+  starDates.clear()
+  saved.forEach(id => stars.add(id))
+  datesIn(loadJSON('mp-star-dates')).forEach(([id, day]) => { if (stars.has(id)) starDates.set(id, day) })
+}
 function paintStar(card) {
-  const on = stars.has(card.id), star = $('.star', card)
+  const on = stars.has(card.id), star = $('.star', card), day = on ? starDay(card) : ''
   star.textContent = on ? '★' : '☆'
+  star.dataset.day = day   // style.css が、★の左に表示する
   star.setAttribute('aria-pressed', on)
+  star.setAttribute('aria-label', $('.no', card).textContent.slice(0, 3) + 'に☆を付ける' + (day && '　' + day))
 }
 function saveStars() {
-  const ok = save('mp-stars', JSON.stringify([...stars]))
+  const ok = save('mp-stars', JSON.stringify([...stars])) && save('mp-star-dates', JSON.stringify(Object.fromEntries(starDates)))
   if (!ok && !starWarned) {
     starWarned = true
     alert('このブラウザの設定では☆を保存できません。ページを閉じると☆は消えます。')
@@ -49,12 +69,29 @@ function saveStars() {
   return ok
 }
 function toggleStar(card) {
-  stars.has(card.id) ? stars.delete(card.id) : stars.add(card.id)
-  paintStar(card)
+  const on = !stars.has(card.id)   // 画面に見えている印の逆にする
+  readStars()
+  if (on) {
+    stars.add(card.id)
+    starDates.set(card.id, today())
+  } else {
+    stars.delete(card.id)
+    starDates.delete(card.id)
+  }
+  cards.forEach(paintStar)
   saveStars()
   if (favOnly) filter()
 }
+readStars()
 cards.forEach(paintStar)
+// PDFの上に開いたカードや、別のタブで付け外しした☆を、この画面にも出す
+function followStars() {
+  readStars()
+  cards.forEach(paintStar)
+  if (favOnly) filter()
+}
+addEventListener('storage', event => { if (event.key?.startsWith('mp-star')) followStars() })
+addEventListener('pageshow', event => { if (event.persisted) followStars() })
 
 // ---------- 条文 ----------
 // 条文の本文は、template 要素の lawTexts に一つずつある。カードの条文を開いた時に写し、根拠の語句に印を付ける
@@ -167,7 +204,7 @@ function showEmpty(searching) {
   const message = document.createElement('p')
   emptyBox.replaceChildren(message)
   if (!searching) {
-    message.textContent = '☆を付けたカードが、ここに並びます。カードの右上の☆を押してください。'
+    message.textContent = '☆を付けたカードが、ここに並びます。カードの右上の☆を押すか、カードを2秒押し続けると付きます。'
     return
   }
   const button = document.createElement('button')
@@ -399,18 +436,92 @@ document.addEventListener('click', event => {
     const qa = $('.qa', card)
     if (qa.open) { $('.laws', card).open = false; return }
     reveal(card, 0)
-    requestAnimationFrame(() => {
-      if (qa.open && $('.claim', card).getBoundingClientRect().bottom > innerHeight - 32) {
-        card.scrollIntoView({ behavior: calm.matches ? 'instant' : 'smooth' })
-      }
-    })
+    requestAnimationFrame(() => { if (qa.open) appear(card) })
   }
 })
+
+// ---------- カードを開く動き ----------
+// 画面が速く動くと酔いやすい。押した場所は動かさず、中身だけを淡く現す
+
+function appear(card) {
+  if (!calm.matches) {
+    for (const part of all('.qa>:not(summary)', card)) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' })
+  }
+  // 画面の下の方で開き、書き出しが見えないときだけ、見える所まで送る
+  const claim = $('.claim', card).getBoundingClientRect()
+  if (claim.top > innerHeight - 90) glide(Math.min(claim.bottom - innerHeight + 24, Math.max(0, card.getBoundingClientRect().top - 10)))
+}
+let gliding = 0   // 画面を送る動きの番号。触れたら、前の動きをやめる
+function glide(distance) {
+  if (calm.matches) return scrollBy(0, distance)
+  const job = ++gliding, from = scrollY, start = performance.now(), time = 350 + distance
+  requestAnimationFrame(function step(now) {
+    if (job !== gliding) return
+    const t = Math.min(1, Math.max(0, now - start) / time)
+    scrollTo(0, from + distance * t * t * (3 - 2 * t))
+    if (t < 1) requestAnimationFrame(step)
+  })
+}
+for (const name of ['pointerdown', 'wheel', 'keydown']) addEventListener(name, () => gliding++, { passive: true })
+
+// ---------- 長押しで☆ ----------
+// カードのどこかを2秒押し続けると、☆を付け外しする。開いたカードの途中でも、片手で押せる
+
+const notice = $('#notice')
+let press = null, pressed = false   // 押している途中の記録と、長押しが済んで指を離すのを待っているか
+let lastScroll = -Infinity, noticeTimer
+
+function endPress() {
+  if (!press) return
+  clearTimeout(press.timer)
+  press.card.classList.remove('holding')
+  press = null
+}
+function finishPress() {
+  const { card } = press
+  endPress()
+  pressed = true
+  toggleStar(card)
+  if (!calm.matches) card.animate([{ backgroundColor: 'var(--tip)', borderColor: 'var(--star)' }, {}], 500)
+  notice.textContent = stars.has(card.id) ? '★ ' + starDay(card) : '☆を外しました'
+  notice.classList.add('on')
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => notice.classList.remove('on'), 1800)
+}
+document.addEventListener('pointerdown', event => {
+  endPress()
+  pressed = false
+  const card = event.target.closest('article')
+  // 流れている画面を止めるために触れたときと、二本目の指は数えない
+  if (!card || !event.isPrimary || event.button || performance.now() - lastScroll < 150) return
+  press = { card, x: event.clientX, y: event.clientY, touch: event.pointerType !== 'mouse', timer: setTimeout(finishPress, 2000) }
+  card.classList.add('holding')
+})
+document.addEventListener('pointermove', event => {
+  if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) endPress()
+})
+for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, () => {
+  endPress()
+  setTimeout(() => pressed = false, 400)
+})
+// 長押しのあとに指を離しても、カードの開閉やボタンの操作はしない
+document.addEventListener('click', event => {
+  if (!pressed) return
+  pressed = false
+  event.preventDefault()
+  event.stopPropagation()
+}, true)
+document.addEventListener('contextmenu', event => {
+  if (press?.touch || pressed) event.preventDefault()
+  else endPress()   // マウスでメニューを出したときは、長押しに数えない
+})
+addEventListener('scroll', () => lastScroll = performance.now(), { passive: true })
 
 // ---------- 目次・年度別・使い方 ----------
 
 function openDialog(panel) {
   all('dialog[open]').forEach(dialog => dialog.close())
+  // 焦点は、いつも見えている「閉じる」に当たる（autofocus）。上の方に当たると、読んでいた場所からそこへ送られる
   if (panel === drillPanel) renderDrill()
   panel.showModal()
 }
@@ -520,7 +631,7 @@ function drillArticle([key, spot]) {
 }
 function renderMinpo() {
   const chosen = drillCards(), scope = chosen.map(card => card.id).join()
-  if (scope === drawnScope) return countBlanks(drillList, '☆を付けたカードがありません。カードの右上の☆を押してください。')
+  if (scope === drawnScope) return countBlanks(drillList, '☆を付けたカードがありません。カードの右上の☆を押すか、カードを2秒押し続けると付きます。')
   drawnScope = scope
   // 条文ごと、段落ごとに、空欄にする文言を集める
   const spots = new Map()
@@ -539,7 +650,7 @@ function renderMinpo() {
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]
   })
   drillList.replaceChildren(...sorted.map(drillArticle))
-  countBlanks(drillList, '☆を付けたカードがありません。カードの右上の☆を押してください。')
+  countBlanks(drillList, '☆を付けたカードがありません。カードの右上の☆を押すか、カードを2秒押し続けると付きます。')
 }
 function countBlanks(list, none, output = drillCount) {
   output.textContent = list.children.length
@@ -1006,9 +1117,9 @@ const backupStatus = $('#backupStatus')
 $('#export').onclick = () => {
   const years = {}
   all('[data-year]').forEach(memo => { if (memo.value) years[memo.dataset.year] = memo.value })
-  const now = new Date(), day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')
+  const day = today()
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'yobishiken', saved: day, stars: [...stars], years, kaijiStars: [...seaFavs] }, null, 1)], { type: 'application/json' }))
+  link.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'yobishiken', saved: day, stars: [...stars], starDates: Object.fromEntries(starDates), years, kaijiStars: [...seaFavs] }, null, 1)], { type: 'application/json' }))
   link.download = 'minpo-kiroku-' + day + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 60000)
@@ -1026,8 +1137,12 @@ $('#importFile').onchange = async event => {
     backupStatus.textContent = '読み込めませんでした。「控えを保存」で作ったファイルを選んでください。'
     return
   }
+  readStars()
   const added = data.stars.filter(id => document.getElementById(id)?.matches('article') && !stars.has(id))
   added.forEach(id => stars.add(id))
+  // 日付は、今の記録にないものだけを足す。前の版の控えには入っていない
+  const dated = datesIn(data.starDates).filter(([id]) => stars.has(id) && !starDates.has(id))
+  dated.forEach(([id, day]) => starDates.set(id, day))
   let ok = saveStars(), memos = 0
   for (const memo of all('[data-year]')) {
     const text = data.years?.[memo.dataset.year]
@@ -1047,7 +1162,8 @@ $('#importFile').onchange = async event => {
   if (kaiji) paintChart()
   cards.forEach(paintStar)
   filter()
-  const news = (added.length || memos ? '☆' + added.length + '件と、メモ' + memos + '年分を加えました。' : '')
+  const news = (added.length || memos ? '☆' + added.length + '件と、メモ' + memos + '年分を加えました。'
+    : dated.length ? '☆の日付' + dated.length + '件を加えました。' : '')
     + (sailed.length ? '海事代理士の☆' + sailed.length + '件を加えました。' : '')
   backupStatus.textContent = !ok ? '読み込みましたが、このブラウザには保存できませんでした。'
     : news || '今の記録にすべて含まれていたので、変更はありません。'

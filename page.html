@@ -43,15 +43,15 @@
 <script type="application/json" id="kaijiPlain">{{kaijiPlain}}</script>
 
 <button id="float" data-open="toc" aria-label="目次を開く">目次</button>
+<p id="notice" role="status"></p>
 
 <dialog id="toc" aria-label="目次">
-  <div class="bar"><b>目次</b><button id="top">先頭へ ↑</button><button data-close>閉じる</button></div>
   <button class="toYears" data-open="years">年度別演習へ　{{yearRange}}</button>
   {{toc}}
+  <div class="bar"><button data-close autofocus>閉じる</button><b>目次</b><button id="top">先頭へ ↑</button></div>
 </dialog>
 
 <dialog id="drill" aria-label="条文の穴埋め">
-  <div class="bar"><b>条文の穴埋め</b><button data-close>閉じる</button><span class="voyage" aria-hidden="true" hidden><i></i><svg viewBox="0 0 24 16"><path d="M2 10h20l-3 5H5z"/><path d="M11 1v8H6zM13 3l5 6h-5z"/></svg></span></div>
   <div class="drillModes" role="group" aria-label="試験">
     <button data-mode="minpo" aria-pressed="true">民法</button>
     <button data-mode="kaiji" aria-pressed="false">海事代理士</button>
@@ -164,10 +164,10 @@
       </div>
     </section>
   </div>
+  <div class="bar"><button data-close autofocus>閉じる</button><b>条文の穴埋め</b><span class="voyage" aria-hidden="true" hidden><i></i><svg viewBox="0 0 24 16"><path d="M2 10h20l-3 5H5z"/><path d="M11 1v8H6zM13 3l5 6h-5z"/></svg></span></div>
 </dialog>
 
 <dialog id="guide" aria-label="使い方">
-  <div class="bar"><b>使い方</b><button data-close>閉じる</button></div>
 
   <details open>
     <summary>学習の進め方</summary>
@@ -175,11 +175,11 @@
       <li>状況だけを読み、誰が何を根拠に何を求めるかを一文で考えます。</li>
       <li>カードを開き、「答案の書き出し」と要件を自分の答えと比べます。</li>
       <li>黄色い語句を押すと、根拠になる条文の段落へ移ります。段落の下の「要件に戻る」で戻れます。</li>
-      <li>迷ったカードは☆を押します。上の「復習」を押すと、☆を付けたカードだけが並びます。</li>
+      <li>印を付けたいカードは、2秒押し続けるか、右上の☆を押します。迷ったカードにも、済んだカードにも使えます。付けた日が「★」の左に残り、もう一度同じ操作をすると外れます。上の「復習」を押すと、☆を付けたカードだけが並びます。</li>
       <li>「年度別」で過去問の論点を練習し、設問ごとに請求、反論、再反論、結論をメモします。</li>
       <li>仕上げに、原問を時間内に全文起案し、法務省の出題趣旨と照らし合わせます。</li>
     </ol>
-    <p>「目次」では、課の名前を押すとその課の初めへ、右の「＋」を押すと事例の題の一覧へ進めます。端末を夜用の配色（ダークモード）にすると、画面も暗い配色に変わります。</p>
+    <p>「目次」では、課の名前を押すとその課の初めへ、左の「＋」を押すと事例の題の一覧へ進めます。端末を夜用の配色（ダークモード）にすると、画面も暗い配色に変わります。</p>
     <p>「暗記」を押すと、カードの見出しと要件を隠します。カードを開いて「一つずつ確認」を押すと、要件が順に表示されます。すべて確認すると、条文と解説も表示されます。「順不同で出す」を押すと、「次の事例へ」で進む先が毎回変わります。「復習」と一緒に使うと、☆を付けたカードだけを順不同で練習できます。</p>
   </details>
 
@@ -254,7 +254,7 @@
     <div class="actions"><button id="export">控えを保存</button><button id="import">控えを読み込む</button></div>
     <input type="file" id="importFile" accept="application/json,.json" hidden>
     <p id="backupStatus" role="status"></p>
-    <p>読み込んだ内容は、今ある記録に加わります。同じ年度のメモが両方にあるときは、今のメモの後ろに続けて残します。</p>
+    <p>☆を付けた日も控えに入ります（海事代理士の☆には日付がありません）。読み込んだ内容は、今ある記録に加わります。同じ年度のメモが両方にあるときは、今のメモの後ろに続けて残します。</p>
   </details>
 
   <details>
@@ -303,6 +303,7 @@
       <li><a href="https://column.itojuku.co.jp/shihou/shihoushiken/kakomon_kaisetsu/">伊藤塾　出題傾向</a></li>
     </ul>
   </details>
+  <div class="bar"><button data-close autofocus>閉じる</button><b>使い方</b></div>
 </dialog>
 
 {{years}}

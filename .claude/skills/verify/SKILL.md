@@ -44,7 +44,7 @@ const { createServer } = require('node:http'), fs = require('node:fs')
 
 - 幅320px、暗い画面、一番長いカード、条文を何段も開いた状態
 - 検索（0件になる語、`#025` の形、全角と半角）、「暗記」中の操作、途中での再読込み
-- 前の版で付けた☆とメモが、新しい版でも読めるか（`mp-stars`、`mp-year-年名`、`mp-position-v2`、`mp-kaiji-stars`、`mp-kaiji-view`、PDFの `pdf-reader-v1`）
+- 前の版で付けた☆とメモが、新しい版でも読めるか（`mp-stars`、`mp-star-dates`、`mp-year-年名`、`mp-position-v2`、`mp-kaiji-stars`、`mp-kaiji-view`、PDFの `pdf-reader-v1`）
 
 ## 報告
 

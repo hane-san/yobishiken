@@ -135,7 +135,7 @@ def check_page(page, cards):
     check(page.count('<article ') == len(cards), 'index.html', 'カードの数が cards.json と違う')
     check(page.count('<li><span>') == sum(len(c['facts']) for c in cards), 'index.html', 'facts の数が cards.json と違う')
     # 利用者の記録の保存先。名前を変えると、これまでの☆とメモが読めなくなる
-    for key in ("'mp-stars'", "'mp-year-'", "'mp-position-v2'"):
+    for key in ("'mp-stars'", "'mp-star-dates'", "'mp-year-'", "'mp-position-v2'"):
         check(key in page, 'index.html', f'保存用のキーがない: {key}')
     check('{{' not in page, 'index.html', '差込み位置が残っている')
 

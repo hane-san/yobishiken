@@ -48,8 +48,10 @@ nav button.active{background:var(--green);color:#fff}
 #blindHint p{margin:0}
 #shuffle{margin:6px 0 0 -9px;color:var(--green-text);text-decoration:underline;text-underline-offset:3px}
 #empty{padding:28px 20px;text-align:center}
-#float{position:fixed;z-index:3;right:max(14px,calc(50vw - 326px));bottom:calc(16px + env(safe-area-inset-bottom));padding:0 18px;border-radius:22px;background:var(--green);color:#fff;box-shadow:0 2px 10px #0004;opacity:0;visibility:hidden;transform:translateY(10px);transition:.18s}
+#float{position:fixed;z-index:3;left:max(14px,calc(50vw - 326px));bottom:calc(16px + env(safe-area-inset-bottom));padding:0 18px;border-radius:22px;background:var(--green);color:#fff;box-shadow:0 2px 10px #0004;opacity:0;visibility:hidden;transform:translateY(10px);transition:.18s}
 #float.on{opacity:1;visibility:visible;transform:none}
+#notice{position:fixed;z-index:3;right:max(14px,calc(50vw - 326px));bottom:calc(16px + env(safe-area-inset-bottom));margin:0;padding:10px 18px;border-radius:22px;background:var(--green-dark);color:#fff;font:600 14px/24px var(--ui);box-shadow:0 2px 10px #0004;pointer-events:none;opacity:0;visibility:hidden;transition:.2s}
+#notice.on{opacity:1;visibility:visible}
 
 /* 課の見出しとカード */
 main{padding:0 10px 100px}
@@ -60,14 +62,17 @@ article,section{scroll-margin-top:10px}
 article{position:relative;margin:0 0 9px;padding:0 15px;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .star{position:absolute;top:4px;right:4px;width:var(--tap);padding:0;font-size:24px;color:var(--muted)}
 .star[aria-pressed=true]{color:var(--star)}
+.star:before{content:attr(data-day);position:absolute;right:37px;top:0;font:600 12px/44px var(--ui);white-space:nowrap;pointer-events:none}   /* 日付を押したときは☆を外さず、カードを開閉する */
+.holding{animation:holding 1.6s .4s linear both}   /* 0.4秒は待つ。軽く押したときに色が変わらないようにする */
+@keyframes holding{to{background:var(--tip);border-color:var(--star)}}
+@media(pointer:coarse){article{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}   /* 長押しで文字の選択が始まるのを防ぐ */
 .qa>summary{padding:13px 0 9px}
 .no{display:block;margin-bottom:4px;padding-right:36px;font-variant-numeric:tabular-nums}
-.topic{display:block;margin-bottom:6px;padding-right:28px;font-size:18px;line-height:1.52}
+.topic{position:relative;display:block;margin-bottom:6px;padding-right:28px;font-size:18px;line-height:1.52}
 .scene{display:block;font-size:15px;line-height:1.6}
 .scene em{display:inline-block;margin-right:7px;padding:2px 6px;border-radius:4px;background:var(--chip);color:var(--sub);font:600 12px var(--ui);vertical-align:2px}
 .topic,.aim,#empty p{text-wrap:pretty}
 .aim{display:block;margin-top:5px;color:var(--green-text);font-weight:600;line-height:1.55}
-.qa[open] .aim{font-weight:500}
 .cue{display:block;padding-top:6px;text-align:right;font:600 13px/1.6 var(--ui);color:var(--green-text)}
 .cue:after{content:"";display:inline-block;width:7px;height:7px;margin:0 3px 3px 8px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .qa[open]>summary .cue:after{margin-bottom:-2px;transform:rotate(225deg)}
@@ -130,8 +135,8 @@ article{position:relative;margin:0 0 9px;padding:0 15px;background:var(--card);b
 
 /* 暗記。見出しと要件を隠し、全部確認したら条文と解説を出す */
 .recall{display:none}
-.blind .qa:not([open]) .topic{display:none}
-.blind .qa:not([open]) .scene{padding-right:32px}
+.blind .qa:not([open]) .topic{visibility:hidden}   /* 場所は空けておく。開いたときに、読んでいる文を動かさない */
+.blind .qa:not([open]) .topic:before{content:"";visibility:visible;position:absolute;inset:7px 28px 7px 0;border-radius:5px;background:var(--chip)}
 .blind .aim{font-weight:500}
 .blind article:not(.ready) .recall{display:flex}
 .blind article:not(.ready) .facts li:not(.seen) span{display:none}
@@ -140,17 +145,21 @@ article{position:relative;margin:0 0 9px;padding:0 15px;background:var(--card);b
 .blind .facts li.seen:before{background:var(--green);color:#fff}
 
 /* 下から出る画面（目次・年度別・使い方） */
-dialog{width:min(100%,680px);max-width:100%;max-height:86dvh;margin:auto auto 0;padding:0 18px calc(24px + env(safe-area-inset-bottom));border:0;border-radius:18px 18px 0 0;background:var(--card);color:inherit;overscroll-behavior:contain}
+dialog{width:min(100%,680px);max-width:100%;max-height:86dvh;margin:auto auto 0;padding:8px 18px 0;border:0;border-radius:18px 18px 0 0;background:var(--card);color:inherit;overscroll-behavior:contain}
 dialog::backdrop{background:#112e3490}
-.bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:5px 0;background:var(--card);border-bottom:1px solid var(--line)}
+/* 操作の帯は、片手で届くように下に置く。「閉じる」は左端 */
+.bar{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:12px;margin-top:20px;padding:5px 0 calc(5px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
 .bar b{margin-right:auto}
+dialog :is(a,button,summary,select,textarea,.blank){scroll-margin-bottom:64px}   /* 帯の裏に隠れないようにする */
+dialog .bar button{scroll-margin-bottom:0}
+.bar [data-close]{padding:0 18px;background:var(--green-soft);color:var(--green-text)}
 .toYears{padding:0;color:var(--green-text);font-weight:700}
 #toc h3{margin:14px 0 4px;padding:9px;background:var(--green-pale);font-size:15px}
 #toc .row{display:flex;border-bottom:1px solid var(--line)}
 #toc a{flex:1;display:flex;align-items:center;gap:10px;padding:10px 2px;text-decoration:none}
 #toc a span:first-of-type{margin-left:auto}
 #toc a span:last-of-type{min-width:3.4em;text-align:right}
-#toc .more{flex:none;width:var(--tap);padding:0;font-size:18px;color:var(--tip-head)}
+#toc .more{order:-1;flex:none;width:var(--tap);padding:0;font-size:18px;color:var(--tip-head)}
 #toc .more:before{content:"＋"}
 #toc .more[aria-expanded=true]:before{content:"−"}
 #toc .titles{margin:0;padding:2px 0 8px;list-style:none;border-bottom:1px solid var(--line)}
@@ -158,7 +167,7 @@ dialog::backdrop{background:#112e3490}
 #toc .titles small{flex:none;width:2.4em;line-height:22px}
 #guide{font-size:15px}
 #guide>details,.year{border-bottom:1px solid var(--line)}
-#guide>details>summary,.year summary{padding:12px 0;color:var(--green-text);font-weight:bold;scroll-margin-top:60px}
+#guide>details>summary,.year summary{padding:12px 0;color:var(--green-text);font-weight:bold;scroll-margin-top:10px}
 #guide>details>summary:before,.year summary:before{content:"＋ ";color:var(--tip-head)}
 #guide>details[open]>summary:before,.year[open]>summary:before,.year details[open]>summary:before{content:"− "}
 #guide ol,#guide ul,.year ul{margin:0 0 12px;padding-left:1.4em}
@@ -213,9 +222,12 @@ dialog::backdrop{background:#112e3490}
   --line:#21394b; --edge:#477189; --green:#1d6c8e; --green-text:#8ed2ec; --green-soft:#16303f; --mark:#5b4911; --star:#f2bd5c;
   --grid:#8ed2ec0d; --sky1:#061325; --sky2:#123450; --sea1:#10415c; --sea2:#061c2d; --land:#0d2533; --navy:#06283f; --coral:#f0937c;
 }}
-#drill.sea .bar{margin:0 -18px;padding:5px 18px;border:0;background:var(--navy);color:#fff}
-#drill.sea .bar button{color:#dcf0f8}
-.voyage{position:absolute;left:18px;right:44px;bottom:0;height:3px;background:#ffffff26;pointer-events:none}
+#drill.sea[open]{display:flex;flex-direction:column}   /* 条が少ないときも、帯を下に付ける */
+#drill.sea>*{flex:none}
+#drill.sea>#sea{flex:1 0 auto}
+#drill.sea .bar{margin:20px -18px 0;padding-inline:18px;border:0;background:var(--navy);color:#fff}
+#drill.sea .bar button{background:#21475f;color:#dcf0f8}
+.voyage{position:relative;flex:1;height:3px;margin:10px 26px 0 0;background:#ffffff26;pointer-events:none}
 .voyage i{position:absolute;inset:0 auto 0 0;width:calc(var(--sailed,0)*100%);background:#ffd36b}
 .voyage svg{position:absolute;bottom:0;left:calc(var(--sailed,0)*100%);width:24px;height:16px;fill:#ffd36b}
 #drill.sea .drillModes{border-color:var(--edge);background:var(--paper)}
@@ -328,7 +340,7 @@ dialog::backdrop{background:#112e3490}
 #seaIndex button.marked{border-color:var(--star);color:var(--star)}
 
 /* 条の札 */
-#drill.sea .law.kaiji{margin:0 0 12px;padding:0 12px 8px;border:1px solid var(--line);border-radius:14px;background:var(--paper);box-shadow:0 1px 3px #0b33501a;scroll-margin-top:56px}
+#drill.sea .law.kaiji{margin:0 0 12px;padding:0 12px 8px;border:1px solid var(--line);border-radius:14px;background:var(--paper);box-shadow:0 1px 3px #0b33501a;scroll-margin-top:10px}
 #drill.sea .law.kaiji.done{border-color:var(--star)}
 .artHead{display:flex;align-items:flex-start;gap:4px;margin:0 -12px 8px;padding:0 4px 0 12px;border-bottom:1px solid var(--line);border-radius:13px 13px 0 0;background:var(--chip)}
 #drill.sea .artHead h4{flex:1;margin:0;padding:10px 0;background:none;line-height:1.55}
@@ -362,7 +374,7 @@ nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
 }
 @media(prefers-reduced-motion:no-preference){
   button:active{transform:scale(.97)}
-  .qa[open]>.claim,.facts .seen span{animation:appear .16s ease-out}
-  @keyframes appear{from{opacity:.3;transform:translateY(3px)}}
+  .facts .seen span{animation:appear .2s ease-out}
+  @keyframes appear{from{opacity:0}}
 }
-@media(prefers-reduced-motion:reduce){#float{transition:none}}
+@media(prefers-reduced-motion:reduce){#float,#notice{transition:none}}

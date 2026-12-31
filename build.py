@@ -198,7 +198,7 @@ def article(card, laws, titles):
 <h3 class="cap sub law-cap">根拠になる文言（押すと条文へ）</h3><div class="jumps">{jump_buttons(card, laws)}</div>
 <aside class="tip"><b>判断の分かれ目</b>{why}</aside>{note}
 <details class="laws"><summary><b>関連条文</b> {refs}</summary><div class="legend"><mark>この事例の根拠</mark><button class="switch">漢数字の原文で見る</button></div><div class="texts"></div><button class="close">↑ 要件に戻る</button></details>
-{sources}<div class="actions"><button class="fold">閉じる</button><button class="contents">目次</button><button class="next">次の事例へ →</button></div></details><button class="star" aria-label="{number}を復習に入れる" aria-pressed="false">☆</button></article>
+{sources}<div class="actions"><button class="next">次の事例へ →</button><button class="contents">目次</button><button class="fold">閉じる</button></div></details><button class="star" aria-pressed="false">☆</button></article>
 '''
 
 
@@ -236,7 +236,7 @@ def contents(cards):
 # ---------- 年度別 ----------
 
 def year_list(years, titles):
-    out = ('<dialog id="years" aria-label="年度別演習"><div class="bar"><b>年度別演習</b><button data-close>閉じる</button></div>'
+    out = ('<dialog id="years" aria-label="年度別演習">'
            '<p>過去問の論点を使った短い練習問題です。事実の一部を変え、現行法で検討します。'
            'メモはこのブラウザの中に自動で保存されます。</p>')
     for year in years:
@@ -253,7 +253,7 @@ def year_list(years, titles):
                 'placeholder="請求の根拠 → 相手の反論 → 再反論 → 結論"></textarea><small role="status"></small>'
                 f'<details><summary>書いた後に確認すること</summary><ul>{checks}</ul></details>'
                 f'<h3 class="cap sub">関連するカード</h3>{related}</details>\n')
-    return out + '</dialog>'
+    return out + '<div class="bar"><button data-close autofocus>閉じる</button><b>年度別演習</b></div></dialog>'
 
 
 # ---------- 組立て ----------
