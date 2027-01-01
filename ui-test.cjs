@@ -947,6 +947,26 @@ test('海事代理士：数字と、役所・機関の語に絞れる', async pa
   assert.equal(await holes(page).count(), all)
 })
 
+test('海事代理士：科目に1〜20の番号、条に科目の中の順番が付き、絞り込んでも変わらない', async page => {
+  await openKaiji(page)
+  const numbers = await page.locator('#sea .portNo').allTextContents()
+  assert.deepEqual(numbers, Array.from({ length: 20 }, (_, i) => String(i + 1)))
+  const names = await page.locator('#sea .port').evaluateAll(list => list.map((x, i) => i + 1 + ' ' + x.dataset.subject))
+  assert.deepEqual(await page.locator('#kaijiSubject option').allTextContents(), names)
+  await page.click('#sea .port[data-subject="設置法"]')
+  assert.match(await page.locator('#seaNext').textContent(), /次の科目：1 船舶法/)
+  await page.selectOption('#kaijiSubject', '船員法')
+  const places = () => page.locator('#kaijiList .kaiji').evaluateAll(list => list.map(x => [x.dataset.id, x.querySelector('.artNo').textContent]))
+  const all = await places()
+  assert.deepEqual(all.map(x => x[1]), all.map((_, i) => `No.${i + 1} / ${all.length}`))
+  await page.click('#sea [data-type=n]')
+  const some = await places()
+  assert.ok(some.length > 0 && some.length < all.length)
+  for (const [id, place] of some) assert.equal(place, new Map(all).get(id))
+  await page.click('#seaBack')
+  assert.match(await page.locator('#seaResume').textContent(), /6 船員法/)
+})
+
 test('海事代理士：☆の条だけを並べられ、次に開いても残る', async page => {
   await openSubject(page)
   const title = await page.locator('#kaijiList h4').nth(2).textContent()

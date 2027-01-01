@@ -783,6 +783,8 @@ function yearName(code) {   // 'H29' → '平成29'、'R01' → '令和1'
 }
 const portNames = () => SEAS.flatMap(([, , ports]) => Object.keys(ports))
 const subjectOf = name => kaiji.subjects.find(s => s.name === name)
+// 科目の番号は、海図に並ぶ順の1〜20
+const numbered = name => kaiji.subjects.indexOf(subjectOf(name)) + 1 + ' ' + name
 function loadKaiji() {
   if (kaiji) return
   kaiji = JSON.parse($('#kaiji').textContent)
@@ -791,7 +793,7 @@ function loadKaiji() {
   // 科目は、海図に並ぶ順にそろえる
   const order = portNames()
   kaiji.subjects.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
-  for (const subject of kaiji.subjects) kaijiSubject.add(new Option(subject.name, subject.name))
+  for (const subject of kaiji.subjects) kaijiSubject.add(new Option(numbered(subject.name), subject.name))
   const years = new Set(kaiji.subjects.flatMap(s => s.articles.flatMap(a => a.rows.flatMap(r => r[3].flatMap(b => askedYears(b, ''))))))
   // 新しい年度を上に置く
   for (const code of [...years].sort((a, b) => a[0] === b[0] ? b.localeCompare(a) : a[0] === 'R' ? -1 : 1)) {
@@ -857,7 +859,9 @@ function drawChart() {
       port.dataset.subject = name
       meta.append(...badges(name))
       count.append(element('b', 'portStar'))
-      port.append(element('span', 'portName', name), meta, count)
+      const title = element('span', 'portName'), [number] = numbered(name).split(' ')
+      title.append(element('b', 'portNo', number), ' ' + name)
+      port.append(title, meta, count)
       grid.append(port)
     }
     water.append(head, grid)
@@ -871,7 +875,7 @@ function paintChart() {
     $('.portStar', port).textContent = count ? '★' + count : ''
   }
   seaResume.hidden = !subjectOf(seaView.subject)
-  seaResume.textContent = 'つづきから　' + seaView.subject + '　›'
+  seaResume.textContent = 'つづきから　' + numbered(seaView.subject) + '　›'
 }
 function showHome() {
   window.speechSynthesis?.cancel()
@@ -906,7 +910,7 @@ function openSubject(name) {
   $('dl', seaWords).replaceChildren(...[...OLD_LAWS[name] || [], ...OLD_WORDS].flatMap(([word, meaning]) => [element('dt', '', word), element('dd', '', meaning)]))
   const names = [...kaijiSubject.options].map(option => option.value)
   const next = names[(names.indexOf(name) + 1) % names.length]
-  $('#seaNext').textContent = '次の科目：' + next + '　›'
+  $('#seaNext').textContent = '次の科目：' + numbered(next) + '　›'
   $('#seaNext').dataset.subject = next
   if (seaStars.getAttribute('aria-pressed') === 'true') drawnKaiji = null
   renderKaiji()
@@ -927,7 +931,11 @@ function kaijiArticle(subject, article, wanted) {
   const box = element('div', 'law kaiji'), head = element('div', 'artHead'), star = element('button', 'seaStar')
   box.dataset.id = starId(subject, article)
   star.setAttribute('aria-label', 'この条に☆を付ける')
-  head.append(element('h4', '', lawName(subject, article) + ' ' + article.label + article.caption), star)
+  const title = element('div', 'artTitle')
+  // 絞り込みにかかわらず、その科目の何番目の条かを示す
+  title.append(element('span', 'artNo', 'No.' + (subject.articles.indexOf(article) + 1) + ' / ' + subject.articles.length),
+    element('h4', '', lawName(subject, article) + ' ' + article.label + article.caption))
+  head.append(title, star)
   box.append(head)
   paintSeaStar(box)
   const modern = []
@@ -1003,7 +1011,7 @@ function paintSeaStar(box) {
 }
 function paintArticle(box) {
   const holes = all('.blank', box), open = holes.filter(hole => hole.classList.contains('open')).length
-  $('.artCount', box).textContent = open + ' / ' + holes.length
+  $('.artCount', box).textContent = '空欄 ' + open + ' / ' + holes.length
   $('.openHere', box).textContent = open === holes.length ? 'この条を隠す' : 'この条を全部開く'
   box.classList.toggle('done', open === holes.length)
 }
