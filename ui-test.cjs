@@ -357,8 +357,8 @@ const newYearsEve = async page => {
 }
 const pressOn = async (page, selector, time) => {
   await page.locator(selector).scrollIntoViewIfNeeded()
-  await settle(page)
-  await page.clock.runFor(300)
+  // 止まるのを待つ。初めてのスクロールでは、「続きから」の行が増えて、もう一度だけ動く
+  for (let i = 0; i < 2; i++) { await settle(page); await page.clock.runFor(300) }
   const box = await page.locator(selector).boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
@@ -384,7 +384,7 @@ test('☆の長押し：2秒で付き、日付が残る。もう一度で外れ�
   assert.equal(await page.locator('#n1 .qa').getAttribute('open'), '', '長押しの次に押しても開かない')
 
   // 開いたカードの中のボタンの上でも、ボタンは働かず、☆だけが変わる
-  await pressOn(page, '#n1 .jump >> nth=0', 2100)
+  await pressOn(page, '#n1 .laws>summary', 2100)
   await page.mouse.up()
   assert.equal(await starOf(page, 'n1'), '☆')
   assert.equal(await page.locator('#n1 .laws').getAttribute('open'), null)
@@ -403,6 +403,65 @@ test('☆の長押し：途中で離したとき、動かしたときは付か�
   await page.mouse.up()
   assert.equal(await page.locator('.star[aria-pressed=true]').count(), 0)
   assert.equal(await page.locator('.holding').count(), 0)
+})
+
+test('条文ののぞき見：押している間だけ重なり、指を滑らせると送れて、離すと元の画面に戻る', async page => {
+  await newYearsEve(page)
+  const look = () => page.evaluate(() => {
+    const box = sheet.getBoundingClientRect(), mark = sheet.querySelector('mark')?.getBoundingClientRect()
+    return { on: peek.classList.contains('on'), tall: peek.classList.contains('tall'), top: box.top, bottom: box.bottom, text: sheet.textContent, mark: mark && [mark.top, mark.bottom], at: sheet.scrollTop, end: sheet.scrollHeight - sheet.clientHeight, y: scrollY }
+  })
+  // 短い条文は、指のすぐ上に収まる
+  await page.evaluate(() => { document.querySelector('#n10 .qa').open = true; document.querySelector('#n10 .jumps').scrollIntoView({ block: 'center' }) })
+  await pressOn(page, '#n10 .jump >> nth=1', 300)
+  assert.equal((await look()).on, false, '軽く押しただけで出ている')
+  const before = (await look()).y
+  await page.clock.runFor(100)
+  const finger = await page.locator('#n10 .jump >> nth=1').evaluate(el => el.getBoundingClientRect().top)
+  let now = await look()
+  assert.ok(now.on && now.top >= 0 && now.bottom <= finger, JSON.stringify(now))
+  assert.match(now.text, /94条/)
+  assert.ok(now.mark[0] >= now.top && now.mark[1] <= now.bottom, '根拠の語句が見えていない')
+  await page.clock.runFor(2500)
+  await page.mouse.up()
+  now = await look()
+  assert.deepEqual([now.on, now.y], [false, before])
+  assert.equal(await page.locator('#n10 .laws').getAttribute('open'), null, '離したときに条文へ移った')
+  assert.equal(await starOf(page, 'n10'), '☆', 'のぞき見で☆が付いた')
+  await page.click('#n10 .jump >> nth=1')
+  assert.equal(await page.locator('#n10 .laws').getAttribute('open'), '', '短く押しても条文へ移らない')
+
+  // 指の上に場所がないときは、短い条文も画面いっぱいに出る
+  await page.evaluate(() => { const jump = document.querySelector('#n10 .jump'); jump.closest('article').querySelector('.laws').open = false; scrollBy(0, jump.getBoundingClientRect().top - 90) })
+  await pressOn(page, '#n10 .jump >> nth=0', 400)
+  now = await look()
+  assert.ok(now.tall && now.bottom >= 730, JSON.stringify(now))
+  await page.mouse.up()
+
+  // 長い条文は画面いっぱいに出て、指を上へ滑らせると終わりまで読める。下へ戻すと戻る
+  const long = await page.evaluate(() => {
+    const jump = all('.jump').find(jump => jump.dataset.to.includes('-465_6-')), card = jump.closest('article')
+    card.querySelector('.qa').open = true
+    jump.scrollIntoView({ block: 'center' })
+    jump.id = 'longLaw'
+    return card.id
+  })
+  await pressOn(page, '#longLaw', 400)
+  now = await look()
+  assert.ok(now.on && now.tall && now.top <= 10 && now.bottom >= 730 && now.end > 300, JSON.stringify(now))
+  assert.ok(now.mark[1] < 740 / 2, '根拠の語句が指に隠れている')
+  const { y } = now, box = await page.locator('#longLaw').boundingBox(), x = box.x + box.width / 2, from = box.y + box.height / 2
+  await page.mouse.move(x, from - 5)
+  assert.equal((await look()).at, now.at, '指の揺れで動いている')
+  await page.mouse.move(x, 60, { steps: 20 })
+  now = await look()
+  assert.ok(now.end - now.at < 2, `終わりまで送れない ${now.at} / ${now.end}`)
+  await page.mouse.move(x, from, { steps: 20 })
+  assert.ok((await look()).at < now.at - 200)
+  await page.mouse.up()
+  now = await look()
+  assert.deepEqual([now.on, now.y], [false, y])
+  assert.equal(await page.locator(`#${long} .laws`).getAttribute('open'), null)
 })
 
 test('☆の日付：以前の☆は日付なしで残り、付け直すと今日の日付になる', async page => {

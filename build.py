@@ -195,7 +195,7 @@ def article(card, laws, titles):
     return f'''<article id="n{card['id']}" data-ref="{refs}"><details class="qa"><summary><span class="no">{number}　{escape(card['tag'])}</span><strong class="topic">{escape(card['title'])}</strong><span class="scene"><em>状況</em><span class="story">{escape(card['story'])}</span></span><span class="aim">{escape(card['goal'])}</span><span class="cue"><span class="show">要件を見る</span><span class="hide">閉じる</span></span></summary>
 <p class="claim"><em>答案の書き出し</em><span>{claim}</span></p>
 <h3 class="cap">{facts_title}</h3><ol class="facts">{facts}</ol><div class="recall"><button class="one">一つずつ確認</button><button class="reveal">すべて見る</button></div>
-<h3 class="cap sub law-cap">根拠になる文言（押すと条文へ）</h3><div class="jumps">{jump_buttons(card, laws)}</div>
+<h3 class="cap sub law-cap">根拠になる文言（長押しで見る・押すと条文へ）</h3><div class="jumps">{jump_buttons(card, laws)}</div>
 <aside class="tip"><b>判断の分かれ目</b>{why}</aside>{note}
 <details class="laws"><summary><b>関連条文</b> {refs}</summary><div class="legend"><mark>この事例の根拠</mark><button class="switch">漢数字の原文で見る</button></div><div class="texts"></div><button class="close">↑ 要件に戻る</button></details>
 {sources}<div class="actions"><button class="next">次の事例へ →</button><button class="contents">目次</button><button class="fold">閉じる</button></div></details><button class="star" aria-pressed="false">☆</button></article>

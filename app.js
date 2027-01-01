@@ -464,10 +464,11 @@ function glide(distance) {
 }
 for (const name of ['pointerdown', 'wheel', 'keydown']) addEventListener(name, () => gliding++, { passive: true })
 
-// ---------- 長押しで☆ ----------
-// カードのどこかを2秒押し続けると、☆を付け外しする。開いたカードの途中でも、片手で押せる
+// ---------- 長押し ----------
+// カードのどこかを2秒押し続けると、☆を付け外しする。開いたカードの途中でも、片手で押せる。
+// 「根拠になる文言」では、押している間だけ条文を重ねて見せる
 
-const notice = $('#notice')
+const notice = $('#notice'), peek = $('#peek'), sheet = $('div', peek)
 let press = null, pressed = false   // 押している途中の記録と、長押しが済んで指を離すのを待っているか
 let lastScroll = -Infinity, noticeTimer
 
@@ -475,8 +476,47 @@ function endPress() {
   if (!press) return
   clearTimeout(press.timer)
   press.card.classList.remove('holding')
+  if (press.peeking) {
+    peek.classList.remove('on')
+    pressed = true
+  }
   press = null
 }
+function openPeek() {
+  const { jump, y } = press, [, key, i] = jump.dataset.to.split('-')
+  const law = lawText(key.replace('_', 'の')).cloneNode(true), paragraph = all('p', law)[i]
+  highlight(paragraph, $('mark', jump).textContent)
+  sheet.replaceChildren(law)
+  // 指の上に収まる条文は、指のすぐ上に出す。収まらない条文は画面いっぱいに出し、終わりまで指の上へ送れるように下を空ける
+  peek.style.setProperty('--finger', innerHeight - y + 'px')
+  peek.classList.remove('tall')
+  peek.classList.toggle('tall', sheet.scrollHeight > sheet.clientHeight)
+  peek.classList.add('on')
+  // 根拠の段落が指に隠れるときは、初めから見える所まで送っておく
+  const mark = $('mark', law), head = $('h4', law)
+  sheet.scrollTop = 0
+  if (mark.getBoundingClientRect().bottom > y - 50) {
+    sheet.scrollTop = paragraph.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 8
+    sheet.scrollTop += Math.max(0, mark.getBoundingClientRect().bottom - y * .6)
+  }
+  const rest = sheet.scrollHeight - sheet.clientHeight - sheet.scrollTop
+  Object.assign(press, { peeking: true, top: sheet.scrollTop, speed: Math.max(1.5, rest / Math.max(80, y - 90)) })   // 指が画面の上に着くまでに、終わりまで読める速さ
+}
+// 押したまま指を上下に滑らせた分だけ、条文を送る
+function slidePeek(y) {
+  if (!press.sliding) {
+    if (Math.abs(y - press.y) < 8) return   // 押している指の揺れでは動かさない
+    press.sliding = true
+  } else {
+    press.top = Math.max(0, Math.min(sheet.scrollHeight - sheet.clientHeight, press.top + (press.y - y) * press.speed))
+    sheet.scrollTop = press.top
+  }
+  press.y = y
+}
+// 条文を見せている間は、後ろの画面を動かさない
+all('.jumps').forEach(box => box.addEventListener('touchmove', event => {
+  if (press?.peeking && event.cancelable) event.preventDefault()
+}, { passive: false }))
 function finishPress() {
   const { card } = press
   endPress()
@@ -494,11 +534,16 @@ document.addEventListener('pointerdown', event => {
   const card = event.target.closest('article')
   // 流れている画面を止めるために触れたときと、二本目の指は数えない
   if (!card || !event.isPrimary || event.button || performance.now() - lastScroll < 150) return
-  press = { card, x: event.clientX, y: event.clientY, touch: event.pointerType !== 'mouse', timer: setTimeout(finishPress, 2000) }
-  card.classList.add('holding')
+  const jump = event.target.closest('.jump')
+  press = {
+    card, jump, x: event.clientX, y: event.clientY, touch: event.pointerType !== 'mouse',
+    timer: jump ? setTimeout(openPeek, 350) : setTimeout(finishPress, 2000)
+  }
+  if (!jump) card.classList.add('holding')
 })
 document.addEventListener('pointermove', event => {
-  if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) endPress()
+  if (press?.peeking) slidePeek(event.clientY)
+  else if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) endPress()
 })
 for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, () => {
   endPress()

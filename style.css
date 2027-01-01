@@ -53,6 +53,15 @@ nav button.active{background:var(--green);color:#fff}
 #notice{position:fixed;z-index:3;right:max(14px,calc(50vw - 326px));bottom:calc(16px + env(safe-area-inset-bottom));margin:0;padding:10px 18px;border-radius:22px;background:var(--green-dark);color:#fff;font:600 14px/24px var(--ui);box-shadow:0 2px 10px #0004;pointer-events:none;opacity:0;visibility:hidden;transition:.2s}
 #notice.on{opacity:1;visibility:visible}
 
+/* 「根拠になる文言」を押している間だけ重ねる条文。--finger は、指から画面の下端までの高さ */
+#peek{position:fixed;z-index:4;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:max(8px,env(safe-area-inset-top)) 8px calc(var(--finger,0px) + 36px);background:#112e3480;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .12s,visibility .12s}   /* 余白には効かせない。高さを測る前に変わり終わらないため */
+#peek.on{opacity:1;visibility:visible}
+#peek>div{width:100%;max-width:664px;max-height:100%;overflow:hidden;padding:0 16px 12px;border-radius:14px;background:var(--card);box-shadow:0 4px 24px #0005}
+#peek.tall{align-items:stretch;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#peek.tall>div{padding-bottom:calc(var(--finger) + 36px)}
+#peek .law{font-size:16px}
+#peek h4{position:sticky;top:0;z-index:1;margin:0 -16px 8px;padding:10px 16px}
+
 /* 課の見出しとカード */
 main{padding:0 10px 100px}
 h2{display:flex;align-items:center;gap:8px;margin:15px 4px 8px;font-size:17px;color:var(--green-text)}
@@ -377,4 +386,4 @@ nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
   .facts .seen span{animation:appear .2s ease-out}
   @keyframes appear{from{opacity:0}}
 }
-@media(prefers-reduced-motion:reduce){#float,#notice{transition:none}}
+@media(prefers-reduced-motion:reduce){#float,#notice,#peek{transition:none}}
