@@ -39,7 +39,9 @@ em{font-style:normal}
 
 /* 上部の操作。画面には固定しない */
 header{display:flex;align-items:center;gap:4px;padding:6px 12px;background:var(--green-dark);color:#fff}
-.brand{margin-right:auto;font:bold 16px/1.5 serif}
+.exams{display:flex;margin-right:auto;border:1px solid #ffffff59;border-radius:11px;overflow:hidden;font:600 13px var(--ui)}
+.exams>*{display:flex;align-items:center;padding:0 9px;border-radius:0}
+.exams [aria-current]{background:#e2eeeb;color:#12393b}
 header button,header a{padding:0 6px;font-size:13px;color:#e2eeeb}
 header a{display:flex;align-items:center;min-height:var(--tap);font-family:var(--ui);font-weight:600;text-decoration:none}
 nav{display:flex;gap:3px;padding:5px 6px;border-bottom:1px solid var(--line)}
@@ -168,7 +170,7 @@ dialog::backdrop{background:#112e3490}
 dialog :is(a,button,summary,select,textarea,.blank){scroll-margin-bottom:64px}   /* 帯の裏に隠れないようにする */
 dialog .bar button{scroll-margin-bottom:0}
 .bar [data-close]{padding:0 18px;background:var(--green-soft);color:var(--green-text)}
-.toYears{padding:0;color:var(--green-text);font-weight:700}
+.toYears{margin-right:24px;padding:0;color:var(--green-text);font-weight:700}
 #toc h3{margin:14px 0 4px;padding:9px;background:var(--green-pale);font-size:15px}
 #toc .row{display:flex;border-bottom:1px solid var(--line)}
 #toc a{flex:1;display:flex;align-items:center;gap:10px;padding:10px 2px;text-decoration:none}
@@ -200,7 +202,7 @@ dialog .bar button{scroll-margin-bottom:0}
 .go{display:block;width:100%;margin:5px 0;font-size:15px}
 
 /* 条文の穴埋め。空欄は文字を透明にするので、開いても行の折返しは変わらない */
-.drillModes{display:flex;margin:10px 0 0;border:1px solid var(--edge);border-radius:11px;overflow:hidden}
+.drillModes{display:flex;flex:1;border:1px solid var(--edge);border-radius:11px;overflow:hidden}
 .drillModes button{flex:1;border-radius:0;color:var(--green-text)}
 .drillModes button[aria-pressed=true]{background:var(--green);color:#fff}
 .drillTools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -230,7 +232,6 @@ dialog .bar button{scroll-margin-bottom:0}
   --grid:#0f58780f; --sky1:#bfe3ee; --sky2:#fdf0d8; --sea1:#1b7596; --sea2:#0c4666; --land:#7fa9a4; --navy:#0b3350; --coral:#b5452e;
   height:96dvh;max-height:96dvh;
   background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/44px 44px,var(--card);
-  background-attachment:local;
 }
 @media(prefers-color-scheme:dark){#drill.sea{
   --card:#0a1623; --paper:#11222f; --ink:#e2eef4; --muted:#97b2c2; --sub:#a5c4d4; --chip:#1b3243;
@@ -242,10 +243,12 @@ dialog .bar button{scroll-margin-bottom:0}
 #drill.sea>#sea{flex:1 0 auto}
 #drill.sea .bar{margin:20px -18px 0;padding-inline:18px;border:0;background:var(--navy);color:#fff}
 #drill.sea .bar button{background:#21475f;color:#dcf0f8}
-.voyage{position:relative;flex:1;height:3px;margin:10px 26px 0 0;background:#ffffff26;pointer-events:none}
+.bar:has(>.voyage:not([hidden])){padding-top:22px}
+.voyage{position:absolute;left:18px;right:18px;top:16px;height:3px;background:#ffffff26;pointer-events:none}
 .voyage i{position:absolute;inset:0 auto 0 0;width:calc(var(--sailed,0)*100%);background:#ffd36b}
-.voyage svg{position:absolute;bottom:0;left:calc(var(--sailed,0)*100%);width:24px;height:16px;fill:#ffd36b}
-#drill.sea .drillModes{border-color:var(--edge);background:var(--paper)}
+.voyage svg{position:absolute;bottom:0;left:calc(var(--sailed,0)*(100% - 24px));width:24px;height:16px;fill:#ffd36b}
+#drill.sea .drillModes{border-color:#4f7c95}
+#drill.sea .drillModes button[aria-pressed=true]{background:#dcf0f8;color:#0b3350}
 .symbols{position:absolute}
 .ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
@@ -325,7 +328,6 @@ dialog .bar button{scroll-margin-bottom:0}
 .sample.other{border-bottom-style:dashed}
 
 /* 科目 */
-#drill.sea:has(#seaSubject:not([hidden])) .drillModes{display:none}
 .seaNav{display:flex;gap:8px;margin:10px 0 8px}
 .seaNav button{flex:none;padding:0 14px;background:var(--green);color:#fff}
 #sea .seaNav select{font:700 19px "Hiragino Mincho ProN","Yu Mincho",serif;background:var(--paper)}
@@ -396,7 +398,10 @@ nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
 </style>
 
 <header>
-  <span class="brand">民法　請求と要件</span>
+  <div class="exams" role="group" aria-label="試験">
+    <span aria-current="true">民法</span>
+    <button data-drill="kaiji">海事代理士</button>
+  </div>
   <a id="toReader" href="reader/">PDF</a>
   <button data-open="years">年度別</button>
   <button data-open="guide">使い方</button>
@@ -407,7 +412,7 @@ nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
   <button id="search" aria-expanded="false" aria-controls="find">検索</button>
   <button id="openAll">全て開く</button>
   <button id="blind" aria-pressed="false">暗記</button>
-  <button data-open="drill">穴埋め</button>
+  <button data-drill="minpo">穴埋め</button>
   <button id="fav" aria-pressed="false">☆ 復習</button>
   <button id="returnYear" data-open="years" hidden>年度別</button>
 </nav>
@@ -4367,16 +4372,14 @@ nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
 
 <dialog id="toc" aria-label="目次">
   <button class="toYears" data-open="years">年度別演習へ　平成29〜令和8年</button>
+  <button class="toYears" data-drill="kaiji">海事代理士へ</button>
   <h3>第1章　総則</h3><div class="row"><a href="#s12">法律行為の主体<span>12件</span><span>p.3</span></a><button class="more" data-section="s12" aria-expanded="false" aria-label="法律行為の主体の事例の題を見る"></button></div><div class="row"><a href="#s13">法律行為の有効性<span>19件</span><span>p.7</span></a><button class="more" data-section="s13" aria-expanded="false" aria-label="法律行為の有効性の事例の題を見る"></button></div><div class="row"><a href="#s16">条件<span>1件</span><span></span></a><button class="more" data-section="s16" aria-expanded="false" aria-label="条件の事例の題を見る"></button></div><div class="row"><a href="#s14">代理<span>24件</span><span>p.13</span></a><button class="more" data-section="s14" aria-expanded="false" aria-label="代理の事例の題を見る"></button></div><div class="row"><a href="#s15">時効<span>11件</span><span>p.29</span></a><button class="more" data-section="s15" aria-expanded="false" aria-label="時効の事例の題を見る"></button></div><h3>第2章　物権</h3><div class="row"><a href="#s21">物権変動<span>19件</span><span>p.37</span></a><button class="more" data-section="s21" aria-expanded="false" aria-label="物権変動の事例の題を見る"></button></div><div class="row"><a href="#s22">占有<span>5件</span><span>p.51</span></a><button class="more" data-section="s22" aria-expanded="false" aria-label="占有の事例の題を見る"></button></div><div class="row"><a href="#s23">所有権<span>23件</span><span>p.55</span></a><button class="more" data-section="s23" aria-expanded="false" aria-label="所有権の事例の題を見る"></button></div><h3>第3章　債権総論</h3><div class="row"><a href="#s31">債権の目的<span>2件</span><span>p.65</span></a><button class="more" data-section="s31" aria-expanded="false" aria-label="債権の目的の事例の題を見る"></button></div><div class="row"><a href="#s32">債権の効力<span>18件</span><span>p.67</span></a><button class="more" data-section="s32" aria-expanded="false" aria-label="債権の効力の事例の題を見る"></button></div><div class="row"><a href="#s33">契約総論<span>27件</span><span>p.73</span></a><button class="more" data-section="s33" aria-expanded="false" aria-label="契約総論の事例の題を見る"></button></div><div class="row"><a href="#s34">債権債務の移転<span>15件</span><span>p.89</span></a><button class="more" data-section="s34" aria-expanded="false" aria-label="債権債務の移転の事例の題を見る"></button></div><div class="row"><a href="#s35">債権の消滅<span>18件</span><span>p.99</span></a><button class="more" data-section="s35" aria-expanded="false" aria-label="債権の消滅の事例の題を見る"></button></div><h3>第4章　契約各論</h3><div class="row"><a href="#s41">贈与<span>4件</span><span>p.111</span></a><button class="more" data-section="s41" aria-expanded="false" aria-label="贈与の事例の題を見る"></button></div><div class="row"><a href="#s42">売買<span>6件</span><span>p.113</span></a><button class="more" data-section="s42" aria-expanded="false" aria-label="売買の事例の題を見る"></button></div><div class="row"><a href="#s43">使用貸借<span>2件</span><span>p.117</span></a><button class="more" data-section="s43" aria-expanded="false" aria-label="使用貸借の事例の題を見る"></button></div><div class="row"><a href="#s44">賃貸借<span>36件</span><span>p.119</span></a><button class="more" data-section="s44" aria-expanded="false" aria-label="賃貸借の事例の題を見る"></button></div><div class="row"><a href="#s4請">請負<span>9件</span><span>p.129</span></a><button class="more" data-section="s4請" aria-expanded="false" aria-label="請負の事例の題を見る"></button></div><div class="row"><a href="#s46">その他の契約<span>13件</span><span>p.139</span></a><button class="more" data-section="s46" aria-expanded="false" aria-label="その他の契約の事例の題を見る"></button></div><h3>第5章　事務管理・不当利得・不法行為</h3><div class="row"><a href="#s51">事務管理<span>4件</span><span>p.145</span></a><button class="more" data-section="s51" aria-expanded="false" aria-label="事務管理の事例の題を見る"></button></div><div class="row"><a href="#s52">不当利得<span>10件</span><span>p.149</span></a><button class="more" data-section="s52" aria-expanded="false" aria-label="不当利得の事例の題を見る"></button></div><div class="row"><a href="#s53">不法行為<span>26件</span><span>p.153</span></a><button class="more" data-section="s53" aria-expanded="false" aria-label="不法行為の事例の題を見る"></button></div><h3>第6章　債権の履行確保</h3><div class="row"><a href="#s61">債権者代位・詐害行為取消し<span>14件</span><span>p.169</span></a><button class="more" data-section="s61" aria-expanded="false" aria-label="債権者代位・詐害行為取消しの事例の題を見る"></button></div><div class="row"><a href="#s6多">多数当事者の債権関係<span>25件</span><span>p.175</span></a><button class="more" data-section="s6多" aria-expanded="false" aria-label="多数当事者の債権関係の事例の題を見る"></button></div><div class="row"><a href="#s62">抵当権<span>25件</span><span>p.183</span></a><button class="more" data-section="s62" aria-expanded="false" aria-label="抵当権の事例の題を見る"></button></div><div class="row"><a href="#s63">質権<span>3件</span><span>p.203</span></a><button class="more" data-section="s63" aria-expanded="false" aria-label="質権の事例の題を見る"></button></div><div class="row"><a href="#s64">留置権<span>5件</span><span>p.205</span></a><button class="more" data-section="s64" aria-expanded="false" aria-label="留置権の事例の題を見る"></button></div><div class="row"><a href="#s65">先取特権<span>3件</span><span></span></a><button class="more" data-section="s65" aria-expanded="false" aria-label="先取特権の事例の題を見る"></button></div><div class="row"><a href="#s66">譲渡担保<span>4件</span><span>p.209</span></a><button class="more" data-section="s66" aria-expanded="false" aria-label="譲渡担保の事例の題を見る"></button></div><div class="row"><a href="#s67">所有権留保<span>3件</span><span>p.215</span></a><button class="more" data-section="s67" aria-expanded="false" aria-label="所有権留保の事例の題を見る"></button></div><h3>第7章　親族</h3><div class="row"><a href="#s71">婚姻<span>9件</span><span>p.217</span></a><button class="more" data-section="s71" aria-expanded="false" aria-label="婚姻の事例の題を見る"></button></div><div class="row"><a href="#s72">親子<span>6件</span><span></span></a><button class="more" data-section="s72" aria-expanded="false" aria-label="親子の事例の題を見る"></button></div><div class="row"><a href="#s73">親権・扶養<span>3件</span><span></span></a><button class="more" data-section="s73" aria-expanded="false" aria-label="親権・扶養の事例の題を見る"></button></div><h3>第8章　相続</h3><div class="row"><a href="#s81">相続人<span>5件</span><span>p.239</span></a><button class="more" data-section="s81" aria-expanded="false" aria-label="相続人の事例の題を見る"></button></div><div class="row"><a href="#s82">相続の効力<span>20件</span><span>p.243</span></a><button class="more" data-section="s82" aria-expanded="false" aria-label="相続の効力の事例の題を見る"></button></div><div class="row"><a href="#s83">承認・放棄<span>6件</span><span>p.257</span></a><button class="more" data-section="s83" aria-expanded="false" aria-label="承認・放棄の事例の題を見る"></button></div><div class="row"><a href="#s85">相続人の不存在<span>1件</span><span></span></a><button class="more" data-section="s85" aria-expanded="false" aria-label="相続人の不存在の事例の題を見る"></button></div><div class="row"><a href="#s84">遺言<span>8件</span><span>p.259</span></a><button class="more" data-section="s84" aria-expanded="false" aria-label="遺言の事例の題を見る"></button></div><div class="row"><a href="#s87">配偶者の居住の権利<span>2件</span><span></span></a><button class="more" data-section="s87" aria-expanded="false" aria-label="配偶者の居住の権利の事例の題を見る"></button></div><div class="row"><a href="#s86">遺留分<span>6件</span><span>p.265</span></a><button class="more" data-section="s86" aria-expanded="false" aria-label="遺留分の事例の題を見る"></button></div><div class="row"><a href="#s88">特別の寄与<span>1件</span><span></span></a><button class="more" data-section="s88" aria-expanded="false" aria-label="特別の寄与の事例の題を見る"></button></div>
   <div class="bar"><button data-close autofocus>閉じる</button><b>目次</b><button id="top">先頭へ ↑</button></div>
 </dialog>
 
 <dialog id="drill" aria-label="条文の穴埋め">
-  <div class="drillModes" role="group" aria-label="試験">
-    <button data-mode="minpo" aria-pressed="true">民法</button>
-    <button data-mode="kaiji" aria-pressed="false">海事代理士</button>
-  </div>
   <div data-for="minpo">
+    <h3 class="cap">民法　条文の穴埋め</h3>
     <p>空欄は、カードの「根拠になる文言」です。入る言葉を考えてから押すと、文言が表示され、英語が読み上げられます。もう一度押すと、もう一度読みます。</p>
     <div class="drillTools">
       <select id="drillScope" aria-label="穴埋めにする範囲">
@@ -4484,7 +4487,7 @@ nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
       </div>
     </section>
   </div>
-  <div class="bar"><button data-close autofocus>閉じる</button><b>条文の穴埋め</b><span class="voyage" aria-hidden="true" hidden><i></i><svg viewBox="0 0 24 16"><path d="M2 10h20l-3 5H5z"/><path d="M11 1v8H6zM13 3l5 6h-5z"/></svg></span></div>
+  <div class="bar"><button data-close autofocus>閉じる</button><div class="drillModes" role="group" aria-label="試験"><button data-mode="minpo" aria-pressed="true">民法</button><button data-mode="kaiji" aria-pressed="false">海事代理士</button></div><span class="voyage" aria-hidden="true" hidden><i></i><svg viewBox="0 0 24 16"><path d="M2 10h20l-3 5H5z"/><path d="M11 1v8H6zM13 3l5 6h-5z"/></svg></span></div>
 </dialog>
 
 <dialog id="guide" aria-label="使い方">
@@ -4505,7 +4508,7 @@ nav:has(#returnYear:not([hidden])) button{padding-inline:2px;font-size:13px}
 
   <details>
     <summary>条文の穴埋め</summary>
-    <p>上の「民法」と「海事代理士」で、試験を切り替えます。</p>
+    <p>民法は「穴埋め」から、海事代理士は画面の一番上か「目次」の「海事代理士」から開きます。開いたあとは、下の帯の「民法」「海事代理士」で行き来できます。見ていた場所と開いた空欄は、ページを開き直すまで、そのまま残ります。</p>
     <h3 class="cap">民法</h3>
     <ul>
       <li>「穴埋め」を押すと、条文が条番号の順に並び、カードの「根拠になる文言」が空欄になります。</li>
@@ -5038,7 +5041,7 @@ function openRef(ref) {
   if (panel) {
     const top = panel.scrollTop, name = panel === yearsPanel ? '年度別' : panel === drillPanel ? '穴埋め' : '使い方'
     panel.close()
-    openCard(ref.dataset.id, name + 'に戻る', () => { openDialog(panel); panel.scrollTop = top })
+    openCard(ref.dataset.id, name + 'に戻る', () => { panel === drillPanel ? openDrill('minpo') : openDialog(panel); panel.scrollTop = top })
   } else {
     const query = q.value, fav = favOnly
     openCard(ref.dataset.id, '#' + $('.no', from).textContent.slice(0, 3) + 'に戻る', () => {
@@ -5648,7 +5651,7 @@ function paintArticle(box) {
   $('.openHere', box).textContent = open === holes.length ? 'この条を隠す' : 'この条を全部開く'
   box.classList.toggle('done', open === holes.length)
 }
-// 開いた割合を、上の帯の船の位置で示す
+// 開いた割合を、下の帯の船の位置で示す
 function paintVoyage() {
   const holes = all('.blank', kaijiList), open = holes.filter(hole => hole.classList.contains('open')).length
   voyage.hidden = drillMode !== 'kaiji' || seaSubject.hidden || !holes.length
@@ -5714,10 +5717,25 @@ function setDrillMode(mode) {
   all('[data-mode]', drillPanel).forEach(button => button.setAttribute('aria-pressed', button.dataset.mode === mode))
   all('[data-for]', drillPanel).forEach(part => { part.hidden = part.dataset.for !== mode })
 }
+// 試験を行き来しても、それぞれの見ていた場所に戻す。fromCards は、海事代理士をカードの画面から開いたとき。「民法」でカードへ戻る
+const drillTops = { minpo: 0, kaiji: 0 }
+let fromCards = false
+function openDrill(mode) {
+  fromCards = mode === 'kaiji'
+  setDrillMode(mode)
+  openDialog(drillPanel)
+  drillPanel.scrollTop = drillTops[mode]
+}
+drillPanel.addEventListener('scroll', () => { if (drillPanel.open) drillTops[drillMode] = drillPanel.scrollTop }, { passive: true })
+all('[data-drill]').forEach(button => button.onclick = () => openDrill(button.dataset.drill))
 all('[data-mode]', drillPanel).forEach(button => button.onclick = () => {
-  setDrillMode(button.dataset.mode)
+  const mode = button.dataset.mode
+  if (mode === drillMode) return
+  drillTops[drillMode] = drillPanel.scrollTop
+  if (mode === 'minpo' && fromCards) return drillPanel.close()
+  setDrillMode(mode)
   renderDrill()
-  drillPanel.scrollTop = 0
+  drillPanel.scrollTop = drillTops[mode]
 })
 
 function speak(text) {
@@ -5950,8 +5968,7 @@ filter()
 // 「?drill=kaiji」「?drill=minpo」を付けて開くと、その試験の穴埋めから始まる
 const askedDrill = new URLSearchParams(location.search).get('drill')
 if (askedDrill === 'kaiji' || askedDrill === 'minpo') {
-  setDrillMode(askedDrill)
-  openDialog(drillPanel)
+  openDrill(askedDrill)
 }
 </script>
 </html>
