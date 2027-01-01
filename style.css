@@ -33,7 +33,9 @@ em{font-style:normal}
 
 /* 上部の操作。画面には固定しない */
 header{display:flex;align-items:center;gap:4px;padding:6px 12px;background:var(--green-dark);color:#fff}
-.brand{margin-right:auto;font:bold 16px/1.5 serif}
+.exams{display:flex;margin-right:auto;border:1px solid #ffffff59;border-radius:11px;overflow:hidden;font:600 13px var(--ui)}
+.exams>*{display:flex;align-items:center;padding:0 9px;border-radius:0}
+.exams [aria-current]{background:#e2eeeb;color:#12393b}
 header button,header a{padding:0 6px;font-size:13px;color:#e2eeeb}
 header a{display:flex;align-items:center;min-height:var(--tap);font-family:var(--ui);font-weight:600;text-decoration:none}
 nav{display:flex;gap:3px;padding:5px 6px;border-bottom:1px solid var(--line)}
@@ -162,7 +164,7 @@ dialog::backdrop{background:#112e3490}
 dialog :is(a,button,summary,select,textarea,.blank){scroll-margin-bottom:64px}   /* 帯の裏に隠れないようにする */
 dialog .bar button{scroll-margin-bottom:0}
 .bar [data-close]{padding:0 18px;background:var(--green-soft);color:var(--green-text)}
-.toYears{padding:0;color:var(--green-text);font-weight:700}
+.toYears{margin-right:24px;padding:0;color:var(--green-text);font-weight:700}
 #toc h3{margin:14px 0 4px;padding:9px;background:var(--green-pale);font-size:15px}
 #toc .row{display:flex;border-bottom:1px solid var(--line)}
 #toc a{flex:1;display:flex;align-items:center;gap:10px;padding:10px 2px;text-decoration:none}
@@ -194,7 +196,7 @@ dialog .bar button{scroll-margin-bottom:0}
 .go{display:block;width:100%;margin:5px 0;font-size:15px}
 
 /* 条文の穴埋め。空欄は文字を透明にするので、開いても行の折返しは変わらない */
-.drillModes{display:flex;margin:10px 0 0;border:1px solid var(--edge);border-radius:11px;overflow:hidden}
+.drillModes{display:flex;flex:1;border:1px solid var(--edge);border-radius:11px;overflow:hidden}
 .drillModes button{flex:1;border-radius:0;color:var(--green-text)}
 .drillModes button[aria-pressed=true]{background:var(--green);color:#fff}
 .drillTools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -224,7 +226,6 @@ dialog .bar button{scroll-margin-bottom:0}
   --grid:#0f58780f; --sky1:#bfe3ee; --sky2:#fdf0d8; --sea1:#1b7596; --sea2:#0c4666; --land:#7fa9a4; --navy:#0b3350; --coral:#b5452e;
   height:96dvh;max-height:96dvh;
   background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/44px 44px,var(--card);
-  background-attachment:local;
 }
 @media(prefers-color-scheme:dark){#drill.sea{
   --card:#0a1623; --paper:#11222f; --ink:#e2eef4; --muted:#97b2c2; --sub:#a5c4d4; --chip:#1b3243;
@@ -236,10 +237,12 @@ dialog .bar button{scroll-margin-bottom:0}
 #drill.sea>#sea{flex:1 0 auto}
 #drill.sea .bar{margin:20px -18px 0;padding-inline:18px;border:0;background:var(--navy);color:#fff}
 #drill.sea .bar button{background:#21475f;color:#dcf0f8}
-.voyage{position:relative;flex:1;height:3px;margin:10px 26px 0 0;background:#ffffff26;pointer-events:none}
+.bar:has(>.voyage:not([hidden])){padding-top:22px}
+.voyage{position:absolute;left:18px;right:18px;top:16px;height:3px;background:#ffffff26;pointer-events:none}
 .voyage i{position:absolute;inset:0 auto 0 0;width:calc(var(--sailed,0)*100%);background:#ffd36b}
-.voyage svg{position:absolute;bottom:0;left:calc(var(--sailed,0)*100%);width:24px;height:16px;fill:#ffd36b}
-#drill.sea .drillModes{border-color:var(--edge);background:var(--paper)}
+.voyage svg{position:absolute;bottom:0;left:calc(var(--sailed,0)*(100% - 24px));width:24px;height:16px;fill:#ffd36b}
+#drill.sea .drillModes{border-color:#4f7c95}
+#drill.sea .drillModes button[aria-pressed=true]{background:#dcf0f8;color:#0b3350}
 .symbols{position:absolute}
 .ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
@@ -319,7 +322,6 @@ dialog .bar button{scroll-margin-bottom:0}
 .sample.other{border-bottom-style:dashed}
 
 /* 科目 */
-#drill.sea:has(#seaSubject:not([hidden])) .drillModes{display:none}
 .seaNav{display:flex;gap:8px;margin:10px 0 8px}
 .seaNav button{flex:none;padding:0 14px;background:var(--green);color:#fff}
 #sea .seaNav select{font:700 19px "Hiragino Mincho ProN","Yu Mincho",serif;background:var(--paper)}

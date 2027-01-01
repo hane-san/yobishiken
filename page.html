@@ -8,7 +8,10 @@
 </style>
 
 <header>
-  <span class="brand">民法　請求と要件</span>
+  <div class="exams" role="group" aria-label="試験">
+    <span aria-current="true">民法</span>
+    <button data-drill="kaiji">海事代理士</button>
+  </div>
   <a id="toReader" href="reader/">PDF</a>
   <button data-open="years">年度別</button>
   <button data-open="guide">使い方</button>
@@ -19,7 +22,7 @@
   <button id="search" aria-expanded="false" aria-controls="find">検索</button>
   <button id="openAll">全て開く</button>
   <button id="blind" aria-pressed="false">暗記</button>
-  <button data-open="drill">穴埋め</button>
+  <button data-drill="minpo">穴埋め</button>
   <button id="fav" aria-pressed="false">☆ 復習</button>
   <button id="returnYear" data-open="years" hidden>年度別</button>
 </nav>
@@ -48,16 +51,14 @@
 
 <dialog id="toc" aria-label="目次">
   <button class="toYears" data-open="years">年度別演習へ　{{yearRange}}</button>
+  <button class="toYears" data-drill="kaiji">海事代理士へ</button>
   {{toc}}
   <div class="bar"><button data-close autofocus>閉じる</button><b>目次</b><button id="top">先頭へ ↑</button></div>
 </dialog>
 
 <dialog id="drill" aria-label="条文の穴埋め">
-  <div class="drillModes" role="group" aria-label="試験">
-    <button data-mode="minpo" aria-pressed="true">民法</button>
-    <button data-mode="kaiji" aria-pressed="false">海事代理士</button>
-  </div>
   <div data-for="minpo">
+    <h3 class="cap">民法　条文の穴埋め</h3>
     <p>空欄は、カードの「根拠になる文言」です。入る言葉を考えてから押すと、文言が表示され、英語が読み上げられます。もう一度押すと、もう一度読みます。</p>
     <div class="drillTools">
       <select id="drillScope" aria-label="穴埋めにする範囲">
@@ -165,7 +166,7 @@
       </div>
     </section>
   </div>
-  <div class="bar"><button data-close autofocus>閉じる</button><b>条文の穴埋め</b><span class="voyage" aria-hidden="true" hidden><i></i><svg viewBox="0 0 24 16"><path d="M2 10h20l-3 5H5z"/><path d="M11 1v8H6zM13 3l5 6h-5z"/></svg></span></div>
+  <div class="bar"><button data-close autofocus>閉じる</button><div class="drillModes" role="group" aria-label="試験"><button data-mode="minpo" aria-pressed="true">民法</button><button data-mode="kaiji" aria-pressed="false">海事代理士</button></div><span class="voyage" aria-hidden="true" hidden><i></i><svg viewBox="0 0 24 16"><path d="M2 10h20l-3 5H5z"/><path d="M11 1v8H6zM13 3l5 6h-5z"/></svg></span></div>
 </dialog>
 
 <dialog id="guide" aria-label="使い方">
@@ -186,7 +187,7 @@
 
   <details>
     <summary>条文の穴埋め</summary>
-    <p>上の「民法」と「海事代理士」で、試験を切り替えます。</p>
+    <p>民法は「穴埋め」から、海事代理士は画面の一番上か「目次」の「海事代理士」から開きます。開いたあとは、下の帯の「民法」「海事代理士」で行き来できます。見ていた場所と開いた空欄は、ページを開き直すまで、そのまま残ります。</p>
     <h3 class="cap">民法</h3>
     <ul>
       <li>「穴埋め」を押すと、条文が条番号の順に並び、カードの「根拠になる文言」が空欄になります。</li>

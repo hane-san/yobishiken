@@ -26,6 +26,8 @@ const search = async (page, text) => {
   await page.fill('#q', text)
 }
 const settle = page => page.waitForTimeout(350)
+// 下から出る画面を開くボタン
+const opener = id => id === 'drill' ? '[data-drill=minpo]' : `[data-open=${id}]`
 
 test('初めは全てのカードが閉じている', async page => {
   assert.equal(await shown(page), cardCount)
@@ -175,7 +177,7 @@ test('左手：よく使う操作が、画面の左下にある', async page => 
     assert.ok(box.height >= 44, selector)
   }
   for (const id of ['toc', 'years', 'guide', 'drill']) {
-    await page.locator(`[data-open=${id}]`).first().click()
+    await page.locator(opener(id)).first().click()
     await low(`#${id} [data-close]`)
     await page.locator('#' + id).evaluate(el => el.scrollTop = el.scrollHeight)
     await low(`#${id} [data-close]`)
@@ -558,12 +560,12 @@ test('年度別：メモが残り、カードとの間を行き来できる', as
 test('下から出る画面：閉じて開き直しても、カードから戻っても、読んでいた場所のまま', async page => {
   const at = id => page.locator('#' + id).evaluate(el => Math.round(el.scrollTop))
   for (const id of ['years', 'guide', 'drill', 'toc']) {
-    await page.locator(`[data-open=${id}]`).first().click()
+    await page.locator(opener(id)).first().click()
     await page.locator('#' + id).evaluate(el => { el.querySelectorAll('details').forEach(d => d.open = true); el.scrollTop = 500 })
     const before = await at(id)
     assert.ok(before > 100, id)
     await page.click(`#${id} [data-close]`)
-    await page.locator(`[data-open=${id}]`).first().click()
+    await page.locator(opener(id)).first().click()
     await settle(page)
     assert.equal(await at(id), before, id)
     await page.click(`#${id} [data-close]`)
@@ -662,7 +664,7 @@ const fakeSpeech = page => page.evaluate(() => {
   Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { cancel() {}, speak: u => window.spoken.push([u.lang, u.text]) } })
   window.SpeechSynthesisUtterance = function (text) { this.text = text }
 })
-const openDrill = page => page.click('nav [data-open=drill]')
+const openDrill = page => page.click('nav [data-drill=minpo]')
 
 test('穴埋め：初めは過去問の条文が、すべて隠れた状態で並ぶ', async page => {
   await openDrill(page)
@@ -734,10 +736,7 @@ test('穴埋め：カードへ移り、開いた空欄と位置を保って戻�
 
 // ---------- 条文の穴埋め：海事代理士 ----------
 
-const openKaiji = async page => {
-  await openDrill(page)
-  await page.click('#drill [data-mode=kaiji]')
-}
+const openKaiji = page => page.click('header [data-drill=kaiji]')
 const openSubject = async (page, name = '船舶法') => {
   await openKaiji(page)
   await page.click(`#sea .port[data-subject="${name}"]`)
@@ -762,14 +761,76 @@ test('海事代理士：海図に20科目が並び、科目を選ぶと条文が
   assert.equal(await page.locator('#drillList').isVisible(), false)
   assert.equal(await page.locator('#drillScope').isVisible(), false)
   assert.match(await page.locator('#seaCount').textContent(), /条文\d+件、空欄\d+か所/)
-  // 科目の画面では、試験の切り替えは海図に戻ってから
-  assert.equal(await page.locator('#drill [data-mode=minpo]').isVisible(), false)
   await page.click('#seaBack')
   assert.equal(await page.locator('#seaHome').isVisible(), true)
   await page.click('#drill [data-mode=minpo]')
   assert.equal(await page.locator('#kaijiList').isVisible(), false)
   assert.equal(await page.locator('#kaijiSubject').isVisible(), false)
   assert.equal(await page.locator('#drillCount').textContent(), minpo)
+})
+
+const drillTop = page => page.locator('#drill').evaluate(el => Math.round(el.scrollTop))
+const scrollDrill = async (page, top) => {
+  await page.locator('#drill').evaluate((el, top) => el.scrollTop = top, top)
+  await settle(page)
+}
+const near = (a, b, name) => assert.ok(Math.abs(a - b) <= 2, `${name} ${a} ${b}`)
+
+test('試験の切替え：カードと海事代理士を行き来しても、どちらも見ていた場所のまま', async page => {
+  await openSubject(page, '船員法')
+  await holes(page).nth(3).click()
+  await scrollDrill(page, 900)
+  await page.click('#drill [data-mode=minpo]')
+  assert.equal(await page.locator('#drill').isVisible(), false)
+  // カードを読み進めたところから、目次を通って移る
+  await page.evaluate(() => document.getElementById('n25').scrollIntoView())
+  await settle(page)
+  const place = await page.evaluate(() => scrollY)
+  await page.evaluate(() => scrollBy(0, -20))
+  await page.waitForSelector('#float.on')
+  await page.click('#float')
+  await page.click('#toc [data-drill=kaiji]')
+  assert.equal(await page.locator('#toc').isVisible(), false)
+  assert.equal(await page.locator('#kaijiSubject').inputValue(), '船員法')
+  assert.equal(await page.locator('#kaijiList .blank.open').count(), 1)
+  near(await drillTop(page), 900, '海事代理士')
+  await page.click('#drill [data-mode=minpo]')
+  near(await page.evaluate(() => scrollY), place - 20, 'カード')
+})
+
+test('試験の切替え：穴埋めどうしを行き来しても、どちらも見ていた場所のまま', async page => {
+  await openDrill(page)
+  await scrollDrill(page, 700)
+  await page.click('#drill [data-mode=kaiji]')
+  assert.equal(await drillTop(page), 0)
+  await page.click('#sea .port[data-subject="港則法"]')
+  await scrollDrill(page, 500)
+  await page.click('#drill [data-mode=minpo]')
+  assert.equal(await page.locator('#drillList').isVisible(), true)
+  near(await drillTop(page), 700, '民法')
+  await page.click('#drill [data-mode=kaiji]')
+  near(await drillTop(page), 500, '海事代理士')
+  // 海事代理士を閉じても、「穴埋め」は民法を開く
+  await page.click('#drill [data-close]')
+  await openDrill(page)
+  assert.equal(await page.locator('#drillList').isVisible(), true)
+  near(await drillTop(page), 700, '民法')
+})
+
+test('試験の切替え：カードを見ている間に海事代理士を開いても、「穴埋めに戻る」は民法へ戻る', async page => {
+  await openDrill(page)
+  const link = page.locator('#drillList .uses .ref').nth(20)
+  await link.scrollIntoViewIfNeeded()
+  const top = await drillTop(page)
+  await link.click()
+  await page.evaluate(() => document.querySelector('header [data-drill=kaiji]').click())
+  await page.click('#drill [data-mode=minpo]')
+  await page.locator('article .back').click()
+  assert.equal(await page.locator('#drillList').isVisible(), true)
+  assert.ok(Math.abs(await drillTop(page) - top) <= 60)
+  await page.click('#drill [data-mode=kaiji]')
+  await page.click('#drill [data-mode=minpo]')
+  assert.equal(await page.locator('#drillList').isVisible(), true)
 })
 
 test('海事代理士：押すと英語を読んで出題年度を示し、隠し直せる', async page => {
@@ -952,7 +1013,7 @@ test('海事代理士：☆の条を並べているときに控えを読み込�
   await page.setInputFiles('#importFile', { name: 'kiroku.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)) })
   await page.waitForFunction(() => /海事代理士の☆2件を加えました/.test(document.querySelector('#backupStatus').textContent))
   await page.click('#guide [data-close]')
-  await openDrill(page)
+  await openKaiji(page)
   assert.equal(await page.locator('#kaijiList .kaiji').count(), 3)
   assert.equal(await page.locator('#seaIndex .marked').count(), 3)
 })
@@ -1212,10 +1273,12 @@ async function shoot(browser, url, dir) {
   await shot('05-search')
   await page.click('#search')
   for (const [i, id] of ['toc', 'years', 'guide'].entries()) {
-    await page.locator(`[data-open=${id}]`).first().click()
+    await page.locator(opener(id)).first().click()
     await shot(`0${6 + i}-${id}`)
     await page.click(`#${id} [data-close]`)
   }
+  await page.click('nav [data-drill=minpo]')
+  await shot('19-drill')
   await page.goto(url + '?drill=kaiji')
   const both = async name => {
     await shot(name)
@@ -1243,6 +1306,8 @@ async function shoot(browser, url, dir) {
   await shot('18-sea-320')
   await page.click('#seaResume')
   await shot('18-subject-320')
+  await page.click('#drill [data-mode=minpo]')
+  await shot('01-top-320')
   await page.setViewportSize({ width: 750, height: 342 })
   await page.goto(url + 'reader/')
   await shot('09-pdf')

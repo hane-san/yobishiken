@@ -397,7 +397,7 @@ function openRef(ref) {
   if (panel) {
     const top = panel.scrollTop, name = panel === yearsPanel ? '年度別' : panel === drillPanel ? '穴埋め' : '使い方'
     panel.close()
-    openCard(ref.dataset.id, name + 'に戻る', () => { openDialog(panel); panel.scrollTop = top })
+    openCard(ref.dataset.id, name + 'に戻る', () => { panel === drillPanel ? openDrill('minpo') : openDialog(panel); panel.scrollTop = top })
   } else {
     const query = q.value, fav = favOnly
     openCard(ref.dataset.id, '#' + $('.no', from).textContent.slice(0, 3) + 'に戻る', () => {
@@ -1007,7 +1007,7 @@ function paintArticle(box) {
   $('.openHere', box).textContent = open === holes.length ? 'この条を隠す' : 'この条を全部開く'
   box.classList.toggle('done', open === holes.length)
 }
-// 開いた割合を、上の帯の船の位置で示す
+// 開いた割合を、下の帯の船の位置で示す
 function paintVoyage() {
   const holes = all('.blank', kaijiList), open = holes.filter(hole => hole.classList.contains('open')).length
   voyage.hidden = drillMode !== 'kaiji' || seaSubject.hidden || !holes.length
@@ -1073,10 +1073,25 @@ function setDrillMode(mode) {
   all('[data-mode]', drillPanel).forEach(button => button.setAttribute('aria-pressed', button.dataset.mode === mode))
   all('[data-for]', drillPanel).forEach(part => { part.hidden = part.dataset.for !== mode })
 }
+// 試験を行き来しても、それぞれの見ていた場所に戻す。fromCards は、海事代理士をカードの画面から開いたとき。「民法」でカードへ戻る
+const drillTops = { minpo: 0, kaiji: 0 }
+let fromCards = false
+function openDrill(mode) {
+  fromCards = mode === 'kaiji'
+  setDrillMode(mode)
+  openDialog(drillPanel)
+  drillPanel.scrollTop = drillTops[mode]
+}
+drillPanel.addEventListener('scroll', () => { if (drillPanel.open) drillTops[drillMode] = drillPanel.scrollTop }, { passive: true })
+all('[data-drill]').forEach(button => button.onclick = () => openDrill(button.dataset.drill))
 all('[data-mode]', drillPanel).forEach(button => button.onclick = () => {
-  setDrillMode(button.dataset.mode)
+  const mode = button.dataset.mode
+  if (mode === drillMode) return
+  drillTops[drillMode] = drillPanel.scrollTop
+  if (mode === 'minpo' && fromCards) return drillPanel.close()
+  setDrillMode(mode)
   renderDrill()
-  drillPanel.scrollTop = 0
+  drillPanel.scrollTop = drillTops[mode]
 })
 
 function speak(text) {
@@ -1309,6 +1324,5 @@ filter()
 // 「?drill=kaiji」「?drill=minpo」を付けて開くと、その試験の穴埋めから始まる
 const askedDrill = new URLSearchParams(location.search).get('drill')
 if (askedDrill === 'kaiji' || askedDrill === 'minpo') {
-  setDrillMode(askedDrill)
-  openDialog(drillPanel)
+  openDrill(askedDrill)
 }
