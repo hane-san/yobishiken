@@ -205,6 +205,7 @@ def main():
         check(False, 'build.py', f'組み立てられない: {error}')
     else:
         check_page(fresh, cards)
+        check(not re.search(r'第\d+(?:者|取得者|債務者)', fresh), 'build.py', '「第三者」などが算用数字になっている')
         index = build.ROOT / 'index.html'
         check(index.exists() and index.read_text(encoding='utf8') == fresh,
               'index.html', 'ソースより古い。python3 build.py を実行する')
